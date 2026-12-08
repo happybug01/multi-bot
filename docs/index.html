@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MultiBot — Téléchargements</title>
+<style>
+  :root { --bg:#0f1420; --card:#171e2e; --card2:#1d2638; --text:#e6ebf5; --muted:#8b96ad; --accent:#4f8cff; --ok:#2ecc71; --border:#2a3550; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+  header { text-align:center; padding:48px 16px 24px; }
+  header h1 { font-size:34px; margin:0 0 8px; }
+  header p { color:var(--muted); max-width:640px; margin:0 auto; line-height:1.6; }
+  main { max-width:900px; margin:0 auto; padding:16px; }
+  .release { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px 20px; margin-bottom:16px; }
+  .release h2 { margin:0 0 4px; font-size:19px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .tag-latest { background:rgba(46,204,113,.15); color:var(--ok); font-size:11px; padding:3px 10px; border-radius:999px; font-weight:700; }
+  .date { color:var(--muted); font-size:12px; }
+  .assets { display:flex; flex-direction:column; gap:8px; margin-top:12px; }
+  .asset { display:flex; align-items:center; gap:12px; background:var(--card2); border:1px solid var(--border); border-radius:10px; padding:10px 14px; text-decoration:none; color:var(--text); }
+  .asset:hover { border-color:var(--accent); }
+  .asset .icon { font-size:20px; }
+  .asset .name { font-weight:600; font-size:14px; }
+  .asset .meta { color:var(--muted); font-size:12px; }
+  .asset .dl { margin-left:auto; background:var(--accent); color:#fff; border-radius:8px; padding:6px 14px; font-size:13px; font-weight:600; }
+  .os-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:8px; margin-top:12px; }
+  .os { background:var(--card2); border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:13px; }
+  .os b { display:block; margin-bottom:2px; }
+  .os span { color:var(--muted); font-size:12px; }
+  .help { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px 20px; margin-top:8px; }
+  .help h2 { margin-top:0; font-size:17px; }
+  .help ol { line-height:1.8; font-size:14px; padding-left:20px; }
+  .help a { color:var(--accent); }
+  #status { text-align:center; color:var(--muted); padding:20px; }
+  footer { text-align:center; color:var(--muted); font-size:12px; padding:24px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🤖 MultiBot</h1>
+  <p>Bot perso multi-plateformes (WhatsApp, Discord, Telegram, Matrix, IRC, Slack) connecté à une IA gratuite.
+  Self-hosted, gratuit, sans carte bancaire. Télécharge la version pour ton appareil ci-dessous.</p>
+</header>
+<main>
+  <div id="status">Chargement des versions…</div>
+  <div id="releases"></div>
+
+  <div class="help">
+    <h2>📱 Étapes rapides (Android)</h2>
+    <ol>
+      <li>Télécharge <b>MultiBot-vX.Y.Z.apk</b> ci-dessus et installe-le sur ton téléphone (autorise « applis inconnues » une fois).</li>
+      <li>Installe <b>Termux</b> (obligatoire — le bot a besoin de Node.js) :
+        <a href="https://f-droid.org/packages/com.termux/">F-Droid</a> ou
+        <a href="https://github.com/termux/termux-app/releases">APK officiel GitHub</a>
+        (la version Play Store est cassée).</li>
+      <li>Ouvre MultiBot → « ⚙️ Installer &amp; démarrer automatiquement » → configure dans le tableau de bord
+        (clé API IA gratuite Groq/Gemini, plateformes, QR WhatsApp, Enregistrer).</li>
+      <li>Optionnel — accès par Internet : lance <code>./tunnel.sh</code> sur l'appareil du bot et ouvre l'URL publique + <code>?token=…</code> depuis n'importe où.</li>
+    </ol>
+  </div>
+</main>
+<footer>MultiBot — dépôt privé : <a style="color:var(--accent)" href="https://github.com/happybug01/multi-bot">github.com/happybug01/multi-bot</a> (pense à te connecter à GitHub pour télécharger si le dépôt est privé)</footer>
+
+<script>
+const REPO = 'happybug01/multi-bot';
+// Fallback si l'API est inaccessible (dépôt privé + visiteur non connecté) : dernière version connue.
+const FALLBACK = [{
+  tag: 'v1.0.0', date: '2026-12-08', name: 'v1.0.0 — toutes plateformes',
+  assets: [
+    { name: 'MultiBot-v1.0.0.apk', icon: '📱', label: 'Android (APK signé)', url: `https://github.com/${REPO}/releases/download/v1.0.0/MultiBot-v1.0.0.apk`, size: 2580457 },
+    { name: 'MultiBot-1.0.0-arm64.dmg', icon: '🍎', label: 'macOS (Apple Silicon)', url: `https://github.com/${REPO}/releases/download/v1.0.0/MultiBot-1.0.0-arm64.dmg`, size: 105755422 },
+    { name: 'MultiBot-Setup-1.0.0.exe', icon: '🪟', label: 'Windows (x64, NSIS)', url: `https://github.com/${REPO}/releases/download/v1.0.0/MultiBot-Setup-1.0.0.exe`, size: 0 },
+    { name: 'MultiBot-1.0.0.AppImage', icon: '🐧', label: 'Linux (AppImage)', url: `https://github.com/${REPO}/releases/download/v1.0.0/MultiBot-1.0.0.AppImage`, size: 0 },
+    { name: 'MultiBot-1.0.0.deb', icon: '🐧', label: 'Linux (Debian/Ubuntu)', url: `https://github.com/${REPO}/releases/download/v1.0.0/MultiBot-1.0.0.deb`, size: 0 }
+  ]
+}];
+
+const fmtSize = (b) => !b ? '' : b > 1e6 ? (b / 1e6).toFixed(1) + ' Mo' : Math.round(b / 1e3) + ' Ko';
+const fmtDate = (d) => new Date(d).toLocaleDateString('fr-FR', { year: 'numeric', month: 'long', day: 'numeric' });
+
+function render(releases) {
+  const box = document.getElementById('releases');
+  document.getElementById('status').textContent = '';
+  box.innerHTML = '';
+  releases.forEach((r, i) => {
+    const card = document.createElement('div');
+    card.className = 'release';
+    const assets = (r.assets || []).map(a => `
+      <a class="asset" href="${a.browser_download_url || a.url}" download>
+        <span class="icon">${iconFor(a.name)}</span>
+        <span><span class="name">${a.name}</span><br><span class="meta">${a.label || ''} ${fmtSize(a.size)}</span></span>
+        <span class="dl">⬇ Télécharger</span>
+      </a>`).join('');
+    card.innerHTML = `
+      <h2>${r.name || r.tag} ${i === 0 ? '<span class="tag-latest">dernière version</span>' : ''}</h2>
+      <div class="date">${r.tag} · publié le ${fmtDate(r.date)}</div>
+      <div class="assets">${assets || '<div class="date">Aucun fichier (build CI en cours…)</div>'}</div>`;
+    box.appendChild(card);
+  });
+}
+
+function iconFor(name) {
+  if (name.endsWith('.apk')) return '📱';
+  if (name.endsWith('.dmg') || name.endsWith('.zip')) return '🍎';
+  if (name.endsWith('.exe')) return '🪟';
+  if (name.endsWith('.AppImage') || name.endsWith('.deb')) return '🐧';
+  return '📦';
+}
+
+async function load() {
+  try {
+    const r = await fetch(`https://api.github.com/repos/${REPO}/releases`);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const rels = await r.json();
+    if (!rels.length) throw new Error('vide');
+    render(rels.map(x => ({
+      tag: x.tag_name, date: x.published_at, name: x.name,
+      assets: (x.assets || []).map(a => ({ name: a.name, size: a.size, browser_download_url: a.browser_download_url, label: osLabel(a.name) }))
+    })));
+  } catch (e) {
+    document.getElementById('status').textContent = 'API GitHub non accessible (dépôt privé / hors ligne) — versions connues :';
+    render(FALLBACK);
+  }
+}
+function osLabel(n) {
+  if (n.endsWith('.apk')) return 'Android';
+  if (n.endsWith('.dmg')) return 'macOS';
+  if (n.endsWith('.exe')) return 'Windows';
+  if (n.endsWith('.AppImage') || n.endsWith('.deb')) return 'Linux';
+  return '';
+}
+load();
+</script>
+</body>
+</html>

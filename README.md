@@ -4,6 +4,9 @@
 >
 > **CI/CD** : `.github/workflows/release.yml` construit automatiquement à chaque push sur `main` : macOS (dmg+zip), Windows (exe NSIS), Linux (AppImage+deb) via electron-builder, et l'APK Android via Gradle — le tout publié dans la **Release vX.Y.Z**. Suivi des builds : onglet **Actions** du dépôt.
 
+## 🌍 Page de téléchargement
+**https://happybug01.github.io/multi-bot/** — liste automatiquement toutes les releases (APK Android, dmg macOS, exe Windows, AppImage/deb Linux) avec boutons de téléchargement direct. Déployée automatiquement par `.github/workflows/pages.yml` (GitHub Pages, dossier `docs/`).
+
 ## 📥 Étapes rapides (Android)
 1. Va sur la page des releases : https://github.com/happybug01/multi-bot/releases (connecte-toi à GitHub, le dépôt est privé) → release **v1.0.0**.
 2. **⬇️ Lien direct de l'APK** : https://github.com/happybug01/multi-bot/releases/download/v1.0.0/MultiBot-v1.0.0.apk → télécharge `MultiBot-v1.0.0.apk` sur ton téléphone et installe-le (autorise « installer des applis inconnues » une fois).
