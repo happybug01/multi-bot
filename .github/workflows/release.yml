@@ -85,24 +85,26 @@ jobs:
         with: { name: desktop-ubuntu-latest, path: /tmp/dl/linux }
       - uses: actions/download-artifact@v4
         with: { name: MultiBot-apk, path: /tmp/dl/apk }
-      - name: Publish release v1.0.0 (writer unique, retries, diagnostic via commit status)
+      - name: Publish release (version lue dans package.json, writer unique, retries)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "Version: $VERSION"
           set +e
           {
-            gh release view v1.0.0 || gh release create v1.0.0 --title "v1.0.0" --notes "MultiBot v1.0.0 — toutes plateformes"
-            mv /tmp/dl/apk/app-release.apk /tmp/dl/MultiBot-v1.0.0.apk
+            gh release view "v$VERSION" || gh release create "v$VERSION" --title "v$VERSION" --notes "MultiBot v$VERSION — toutes plateformes"
+            mv /tmp/dl/apk/app-release.apk "/tmp/dl/MultiBot-v$VERSION.apk"
             for f in $(find /tmp/dl -type f); do
               echo "upload: $f"
               ok=0
               for i in 1 2 3 4 5; do
-                if gh release upload v1.0.0 "$f" --clobber; then ok=1; break; fi
+                if gh release upload "v$VERSION" "$f" --clobber; then ok=1; break; fi
                 echo "  retry $i/5 dans 15 s..."; sleep 15
               done
               [ "$ok" = "1" ] || { echo "ECHEC upload de $f"; exit 1; }
             done
-            echo "Release v1.0.0 publiee OK"
+            echo "Release v$VERSION publiee OK"
           } 2>&1 | tee /tmp/publish.log
           code=${PIPESTATUS[0]}
           if [ "$code" -ne 0 ]; then
