@@ -111,7 +111,7 @@ function startDashboard({ config, platforms, llm, saveConfig }) {
 
   server.listen(port, host, () => {
     logger.info(`Dashboard ouvert sur http://${host}:${port}${token ? ' (token requis : ?token=… ou Authorization: Bearer …)' : ' (local, sans token)'}`);
-    if (dcfg.expose && token) logger.info('Exposé sur Internet : utilise ./tunnel.sh puis ouvre https://<url-tunnel>/?token=' + token + ' depuis n'importe où.');
+    if (dcfg.expose && token) logger.info('Exposé sur Internet : utilise ./tunnel.sh puis ouvre https://<url-tunnel>/?token=' + token + ' depuis n\'importporte où.');
   });
   return server;
 }

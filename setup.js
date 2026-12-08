@@ -153,7 +153,7 @@ async function runSetup() {
   );
   if (!cfg.dashboard.token) cfg.dashboard.token = crypto.randomUUID();
   if (cfg.dashboard.expose) {
-    console.log('  → après le lancement du bot, exécute ./tunnel.sh, puis ouvre depuis n'importe où :');
+    console.log("  → après le lancement du bot, exécute ./tunnel.sh, puis ouvre depuis n'importe où :");
     console.log('    https://<url-tunnel>/?token=' + cfg.dashboard.token);
   }
 
