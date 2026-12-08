@@ -27,13 +27,16 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-      - name: Linux deps (fakeroot pour le .deb)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y fakeroot
       - name: Build & publish desktop installers
-        run: npx electron-builder --publish always
+        run: |
+          npx electron-builder --publish always 2>&1 | tee /tmp/eb-build.log
+          exit ${PIPESTATUS[0]}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Diagnostic si échec (annotations ::error lisibles via l'API)
+        if: failure()
+        run: |
+          grep -E "error|Error|FAILURE|What went wrong|Caused by" -A6 /tmp/eb-build.log | head -60 | while IFS= read -r l; do echo "::error::$l"; done
 
   android:
     runs-on: ubuntu-latest
@@ -61,7 +64,12 @@ jobs:
       - name: Build APK
         run: |
           cd android
-          JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$ANDROID_HOME" /tmp/gradle-8.14.2/bin/gradle --no-daemon :app:assembleRelease
+          JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$ANDROID_HOME" /tmp/gradle-8.14.2/bin/gradle --no-daemon :app:assembleRelease 2>&1 | tee /tmp/gradle-build.log
+          exit ${PIPESTATUS[0]}
+      - name: Diagnostic si échec (annotations ::error lisibles via l'API)
+        if: failure()
+        run: |
+          grep -E "What went wrong|error:|e: |FAILURE|Caused by|Exception" -A6 /tmp/gradle-build.log | head -60 | while IFS= read -r l; do echo "::error::$l"; done
       - uses: actions/upload-artifact@v4
         with:
           name: MultiBot-apk

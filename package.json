@@ -68,7 +68,7 @@
       "shortcutName": "MultiBot"
     },
     "linux": {
-      "target": ["AppImage", "deb"],
+      "target": ["AppImage"],
       "category": "Utility"
     }
   }
