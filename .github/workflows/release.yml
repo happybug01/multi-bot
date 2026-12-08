@@ -76,7 +76,8 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release.apk
 
   upload-apk-to-release:
-    needs: [desktop, android]
+    # ne dépend que du build Android : l'APK doit être uploadé même si un leg desktop est flaky
+    needs: [android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
