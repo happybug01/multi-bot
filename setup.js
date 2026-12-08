@@ -81,7 +81,7 @@ async function runSetup() {
   cfg.systemPrompt = await ask(
     rl,
     "Personnalité de l'IA (system prompt)",
-    cfg.systemPrompt || "Tu es l'assistant personnel de Victor. Réponses courtes, utiles, en français."
+    cfg.systemPrompt || "Tu es l'assistant personnel. Réponses courtes, utiles, en français."
   );
   cfg.llm = {
     active: providers[0]?.name || cfg.llm?.active || 'groq',

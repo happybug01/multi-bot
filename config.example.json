@@ -1,6 +1,6 @@
 {
   "prefix": "!",
-  "systemPrompt": "Tu es l'assistant personnel de Victor. Réponses courtes, utiles, en français.",
+  "systemPrompt": "Tu es l'assistant personnel. Réponses courtes, utiles, en français.",
   "llm": {
     "active": "groq",
     "providers": [
