@@ -45,6 +45,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var statusChip: TextView
     private lateinit var step1Status: TextView
     private lateinit var step2Status: TextView
+    private lateinit var logView: TextView
     private lateinit var updateText: TextView
     private lateinit var btnInstall: Button
     private lateinit var btnOpenDash: Button
@@ -87,7 +88,7 @@ class MainActivity : AppCompatActivity() {
         val bg = Color.parseColor("#0F1420")
         val card = Color.parseColor("#171E2E")
         val accent = Color.parseColor("#4F8CFF")
-        val text = Color.parseColor("#E6EBF5")
+        val textCol = Color.parseColor("#E6EBF5")
         val muted = Color.parseColor("#8B96AD")
 
         val root = LinearLayout(this).apply {
@@ -104,7 +105,7 @@ class MainActivity : AppCompatActivity() {
             this.text = "🤖 MultiBot"
             textSize = 20f
             setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(text)
+            setTextColor(textCol)
         })
         statusChip = TextView(this).apply {
             this.text = "…"
@@ -151,10 +152,10 @@ class MainActivity : AppCompatActivity() {
 
         // --- carte 1 : Termux ---
         landing.addView(card(cardBg = card) { c ->
-            c.addView(title("① Installe Termux (obligatoire)", accent, text))
+            c.addView(title("① Installe Termux (obligatoire)", accent, textCol))
             c.addView(body(
                 "Le bot a besoin de Node.js : Termux fournit cet environnement sur Android, sans root. " +
-                    "⚠️ La version Play Store est cassée : télécharge-la ici (au choix) :", muted, text
+                    "⚠️ La version Play Store est cassée : télécharge-la ici (au choix) :", muted, textCol
             ))
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             row.addView(Button(this).apply {
@@ -166,14 +167,21 @@ class MainActivity : AppCompatActivity() {
                 setOnClickListener { openUrl(urlGithub) }
             }, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(8) })
             c.addView(row)
+            val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             step1Status = TextView(this).apply { textSize = 13f; setPadding(0, dp(8), 0, 0) }
-            c.addView(step1Status)
+            row1.addView(step1Status, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            row1.addView(Button(this).apply {
+                text = "🔄 Revérifier"
+                textSize = 12f
+                setOnClickListener { refreshAll(); Toast.makeText(this@MainActivity, "Termux détecté : ${isTermuxInstalled()}", Toast.LENGTH_SHORT).show() }
+            })
+            c.addView(row1)
         })
 
         // --- carte 2 : installer & démarrer ---
         landing.addView(card(cardBg = card) { c ->
-            c.addView(title("② Installe et démarre le bot", accent, text))
-            c.addView(body("Un appui : l'appli copie le bot dans Termux, installe Node et les dépendances, puis lance le bot en arrière-plan. Rien à taper.", muted, text))
+            c.addView(title("② Installe et démarre le bot", accent, textCol))
+            c.addView(body("Un appui : l'appli copie le bot dans Termux, installe Node et les dépendances, puis lance le bot en arrière-plan. Rien à taper.", muted, textCol))
             btnInstall = Button(this).apply {
                 this.text = "⚙️ Installer & démarrer automatiquement"
                 textSize = 15f
@@ -186,20 +194,27 @@ class MainActivity : AppCompatActivity() {
             c.addView(progress)
             step2Status = TextView(this).apply { textSize = 13f; setPadding(0, dp(6), 0, 0) }
             c.addView(step2Status)
+            logView = TextView(this).apply {
+                textSize = 11f
+                setTextColor(muted)
+                setPadding(0, dp(6), 0, 0)
+                text = ""
+            }
+            c.addView(logView)
         })
 
         // --- carte 3 : configurer ---
         landing.addView(card(cardBg = card) { c ->
-            c.addView(title("③ Configure dans le tableau de bord", accent, text))
+            c.addView(title("③ Configure dans le tableau de bord", accent, textCol))
             c.addView(body(
                 "Clé API de l'IA (gratuite : Groq console.groq.com ou Gemini aistudio.google.com), " +
-                    "plateformes à cocher, QR WhatsApp à scanner une fois, puis Enregistrer.", muted, text
+                    "plateformes à cocher, QR WhatsApp à scanner une fois, puis Enregistrer.", muted, textCol
             ))
-            c.addView(body("🌐 Accès par Internet (optionnel) : colle ici l'URL du tunnel ./tunnel.sh + ?token=… (vide = local)", muted, text))
+            c.addView(body("🌐 Accès par Internet (optionnel) : colle ici l'URL du tunnel ./tunnel.sh + ?token=… (vide = local)", muted, textCol))
             urlInput = EditText(this).apply {
                 hint = "https://xxxx.trycloudflare.com/?token=…  (vide = 127.0.0.1:8787)"
                 setText(prefs.getString("dash_url", ""))
-                setTextColor(text)
+                setTextColor(textCol)
                 setHintTextColor(muted)
                 background = roundedBg(Color.parseColor("#1D2638"), 8)
                 setPadding(dp(10), dp(8), dp(10), dp(8))
@@ -436,6 +451,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun log(msg: String) {
+        handler.post {
+            val lines = (logView.text.toString().split("\n") + msg).takeLast(8)
+            logView.text = lines.joinToString("\n")
+        }
+    }
+
     private fun installAndStart() {
         progress.visibility = View.VISIBLE
         btnInstall.isEnabled = false
@@ -446,34 +468,42 @@ class MainActivity : AppCompatActivity() {
                         progress.visibility = View.GONE
                         btnInstall.isEnabled = true
                         openUrl(urlFdroid)
-                        Toast.makeText(this, "Installe Termux (F-Droid ou GitHub), reviens ici", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, "Installe Termux (F-Droid ou GitHub), reviens ici et appuie sur 🔄 Revérifier", Toast.LENGTH_LONG).show()
                     }
                     return@Thread
                 }
+                log("✅ Termux détecté")
+                log("→ permission stockage (valide la boîte de dialogue Android)…")
                 runTermuxCommand("termux-setup-storage")
-                Thread.sleep(2000)
+                Thread.sleep(3000)
+                log("→ copie du bot embarqué dans Termux…")
                 copyAssetsToSharedStorage()
                 val shared = "/sdcard/Android/data/com.vicmac.multibot/files"
+                log("→ installation Node + dépendances (plusieurs minutes sur téléphone ancien)…")
                 runTermuxCommand("BOT_ASSETS=$shared/bot bash $shared/bootstrap.sh")
                 var up = false
-                for (i in 0..45) {
+                for (i in 0..300) { // jusqu'à 10 min
                     Thread.sleep(2000)
+                    if (i % 15 == 0) log("→ attente du bot… ${i * 2}s")
                     if (dashboardUp()) { up = true; break }
                 }
                 handler.post {
                     progress.visibility = View.GONE
                     refreshAll()
                     if (up) {
+                        log("✅ bot en ligne !")
                         showDashboard()
                         Toast.makeText(this, "✅ Bot démarré — configure dans le tableau de bord (étape ③)", Toast.LENGTH_LONG).show()
                     } else {
-                        Toast.makeText(this, "Installation lancée… patiente, puis appuie sur « Ouvrir le tableau de bord »", Toast.LENGTH_LONG).show()
+                        log("⏳ bot pas encore en ligne après 10 min")
+                        Toast.makeText(this, "Toujours en cours… vérifie dans Termux : cat ~/multi-bot/bot.log — puis appuie sur « Ouvrir le tableau de bord »", Toast.LENGTH_LONG).show()
                     }
                 }
             } catch (e: Exception) {
                 handler.post {
                     progress.visibility = View.GONE
                     btnInstall.isEnabled = true
+                    log("❌ ${e.message}")
                     Toast.makeText(this, "Erreur: ${e.message}", Toast.LENGTH_LONG).show()
                 }
             }

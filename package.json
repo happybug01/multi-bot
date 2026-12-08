@@ -1,6 +1,6 @@
 {
   "name": "multi-bot",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Bot multi-plateformes self-hosted (WhatsApp, Discord, Telegram, Matrix, IRC, Slack) avec LLM au choix — CLI + appli desktop",
   "main": "electron/main.js",
   "scripts": {
