@@ -8,7 +8,8 @@
 **https://happybug01.github.io/multi-bot/** — liste automatiquement toutes les releases (APK Android, dmg macOS, exe Windows, AppImage/deb Linux) avec boutons de téléchargement direct. Déployée automatiquement par `.github/workflows/pages.yml` (GitHub Pages, dossier `docs/`).
 
 ## 📥 Étapes rapides (Android)
-1. Va sur la page des releases : https://github.com/happybug01/multi-bot/releases (connecte-toi à GitHub, le dépôt est privé) → release **v1.0.0**.
+0. **Android 9 (API 28) minimum** requis — l'APK est compilé avec `minSdk 28` (vérifié dans le manifeste de l'APK : `sdkVersion:'28'`).
+1. Va sur la page des releases : https://github.com/happybug01/multi-bot/releases → release **v1.0.0**.
 2. **⬇️ Lien direct de l'APK** : https://github.com/happybug01/multi-bot/releases/download/v1.0.0/app-release.apk → télécharge `MultiBot-v1.0.0.apk` sur ton téléphone et installe-le (autorise « installer des applis inconnues » une fois).
 3. Installe **Termux** (obligatoire, le bot a besoin de Node.js) : F-Droid → https://f-droid.org/packages/com.termux/ ou GitHub officiel → https://github.com/termux/termux-app/releases (la version Play Store est cassée).
 4. Ouvre **MultiBot** → étape ② « ⚙️ Installer & démarrer automatiquement » → étape ③ configure dans le tableau de bord (clé API IA gratuite Groq/Gemini, plateformes, QR WhatsApp, 💾 Enregistrer). Aucune ligne de commande à taper.
