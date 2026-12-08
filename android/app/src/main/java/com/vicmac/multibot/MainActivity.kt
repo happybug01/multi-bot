@@ -48,6 +48,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var step2Status: TextView
     private lateinit var logView: TextView
     private lateinit var updateText: TextView
+    private lateinit var versionText: TextView
     private lateinit var btnInstall: Button
     private lateinit var btnOpenDash: Button
     private lateinit var urlInput: EditText
@@ -109,6 +110,13 @@ class MainActivity : AppCompatActivity() {
             setTypeface(null, android.graphics.Typeface.BOLD)
             setTextColor(textCol)
         })
+        versionText = TextView(this).apply {
+            text = "v" + currentVersion()
+            textSize = 12f
+            setTextColor(muted)
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+        }
+        topBar.addView(versionText)
         statusChip = TextView(this).apply {
             this.text = "…"
             textSize = 12f
@@ -365,8 +373,17 @@ class MainActivity : AppCompatActivity() {
 
     // ---------------- mises à jour (GitHub Releases, API publique) ----------------
 
+    private fun currentVersion(): String {
+        return try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
+        } catch (e: Exception) {
+            "?"
+        }
+    }
+
     private fun checkForUpdates() {
-        updateText.text = "🔄 …"
+        val current = currentVersion()
+        updateText.text = "🔄 v$current : vérification…"
         Thread {
             try {
                 val conn = URL("https://api.github.com/repos/happybug01/multi-bot/releases/latest").openConnection() as HttpURLConnection
@@ -375,7 +392,6 @@ class MainActivity : AppCompatActivity() {
                 conn.readTimeout = 8000
                 val json = JSONObject(conn.inputStream.readBytes().toString(Charsets.UTF_8))
                 val tag = json.getString("tag_name").removePrefix("v")
-                val current = packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
                 var apkUrl = "https://github.com/happybug01/multi-bot/releases/tag/v$tag"
                 val assets = json.getJSONArray("assets")
                 for (i in 0 until assets.length()) {
@@ -384,14 +400,14 @@ class MainActivity : AppCompatActivity() {
                 }
                 handler.post {
                     if (compareVersions(tag, current) > 0) {
-                        updateText.text = "⬇️ Installer v$tag"
+                        updateText.text = "⬇️ v$current → v$tag : Installer"
                         updateText.setTextColor(Color.parseColor("#F1C40F"))
                         updateText.setOnClickListener { downloadAndInstall(apkUrl, tag) }
-                        Toast.makeText(this, "Nouvelle version v$tag disponible — appuie sur ⬇️ Installer pour la télécharger et l'installer automatiquement", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, "Mise à jour dispo : tu es en v$current, la nouvelle est v$tag — appuie sur le bouton pour télécharger et installer (l'ancienne sera remplacée)", Toast.LENGTH_LONG).show()
                     } else {
-                        updateText.text = "✅ à jour (v$current)"
+                        updateText.text = "✅ à jour — v$current"
                         updateText.setTextColor(Color.parseColor("#2ECC71"))
-                        Toast.makeText(this, "Déjà à jour (v$current)", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, "✅ Tu as déjà la dernière version (v$current)", Toast.LENGTH_LONG).show()
                     }
                 }
             } catch (e: Exception) {
@@ -407,7 +423,8 @@ class MainActivity : AppCompatActivity() {
     // Même signature (debug.keystore commité) → Android remplace l'ancienne version à l'installation.
 
     private fun downloadAndInstall(url: String, version: String) {
-        updateText.text = "⬇️ v$version : 0%"
+        val current = currentVersion()
+        updateText.text = "⬇️ v$current → v$version : 0%"
         updateText.setOnClickListener(null)
         Thread {
             try {
@@ -428,7 +445,7 @@ class MainActivity : AppCompatActivity() {
                             read += n
                             if (total > 0) {
                                 val pct = (read * 100 / total).toInt()
-                                handler.post { updateText.text = "⬇️ v$version : $pct%" }
+                                handler.post { updateText.text = "⬇️ v$current → v$version : $pct%" }
                             }
                         }
                     }
@@ -436,7 +453,7 @@ class MainActivity : AppCompatActivity() {
                 // nettoie les anciens APK téléchargés
                 dir.listFiles()?.filter { it.name.endsWith(".apk") && it.name != apk.name }?.forEach { it.delete() }
                 handler.post {
-                    updateText.text = "📦 Installer v$version"
+                    updateText.text = "📦 Installer v$version (remplace v$current)"
                     updateText.setTextColor(Color.parseColor("#2ECC71"))
                     updateText.setOnClickListener(null)
                     installApk(apk, version)
