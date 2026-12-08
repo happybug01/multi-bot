@@ -142,3 +142,5 @@ Génère dans `dist/` :
 - `config.json` = secrets : `chmod 600`, jamais commité (`.gitignore` OK).
 - WhatsApp non officiel (Baileys) : risque de ban du numéro ; garde `allowedNumbers` sur toi seul, laisse le délai aléatoire (`replyDelayMs`), groupes désactivés par défaut.
 - Tes conversations ne transitent que par l'API du LLM que tu as choisie.
+
+<!-- ci: relance manuelle -->
