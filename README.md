@@ -9,7 +9,7 @@
 
 ## 📥 Étapes rapides (Android)
 1. Va sur la page des releases : https://github.com/happybug01/multi-bot/releases (connecte-toi à GitHub, le dépôt est privé) → release **v1.0.0**.
-2. **⬇️ Lien direct de l'APK** : https://github.com/happybug01/multi-bot/releases/download/v1.0.0/MultiBot-v1.0.0.apk → télécharge `MultiBot-v1.0.0.apk` sur ton téléphone et installe-le (autorise « installer des applis inconnues » une fois).
+2. **⬇️ Lien direct de l'APK** : https://github.com/happybug01/multi-bot/releases/download/v1.0.0/app-release.apk → télécharge `MultiBot-v1.0.0.apk` sur ton téléphone et installe-le (autorise « installer des applis inconnues » une fois).
 3. Installe **Termux** (obligatoire, le bot a besoin de Node.js) : F-Droid → https://f-droid.org/packages/com.termux/ ou GitHub officiel → https://github.com/termux/termux-app/releases (la version Play Store est cassée).
 4. Ouvre **MultiBot** → étape ② « ⚙️ Installer & démarrer automatiquement » → étape ③ configure dans le tableau de bord (clé API IA gratuite Groq/Gemini, plateformes, QR WhatsApp, 💾 Enregistrer). Aucune ligne de commande à taper.
 
@@ -142,5 +142,3 @@ Génère dans `dist/` :
 - `config.json` = secrets : `chmod 600`, jamais commité (`.gitignore` OK).
 - WhatsApp non officiel (Baileys) : risque de ban du numéro ; garde `allowedNumbers` sur toi seul, laisse le délai aléatoire (`replyDelayMs`), groupes désactivés par défaut.
 - Tes conversations ne transitent que par l'API du LLM que tu as choisie.
-
-<!-- ci: relance manuelle -->
