@@ -36,5 +36,16 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+
+        <!-- FileProvider pour lancer l'installeur de l'APK téléchargé (mise à jour in-app) -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="com.vicmac.multibot.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 </manifest>

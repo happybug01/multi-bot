@@ -26,6 +26,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -72,6 +73,7 @@ class MainActivity : AppCompatActivity() {
 
         setContentView(buildUi())
         refreshAll()
+        checkForUpdates() // vérifie une mise à jour à chaque ouverture
     }
 
     // ---------------- UI ----------------
@@ -176,6 +178,16 @@ class MainActivity : AppCompatActivity() {
                 setOnClickListener { refreshAll(); Toast.makeText(this@MainActivity, "Termux détecté : ${isTermuxInstalled()}", Toast.LENGTH_SHORT).show() }
             })
             c.addView(row1)
+            c.addView(android.widget.CheckBox(this).apply {
+                text = "Termux est installé mais non détecté → forcer l'étape ②"
+                textSize = 12f
+                setTextColor(muted)
+                isChecked = prefs.getBoolean("force_termux", false)
+                setOnCheckedChangeListener { _, b ->
+                    prefs.edit().putBoolean("force_termux", b).apply()
+                    refreshAll()
+                }
+            })
         })
 
         // --- carte 2 : installer & démarrer ---
@@ -307,6 +319,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun isTermuxInstalled(): Boolean {
+        if (prefs.getBoolean("force_termux", false)) return true
         return try {
             packageManager.getInstalledPackages(0).any { it.packageName == "com.termux" }
         } catch (e: Exception) {
@@ -371,10 +384,10 @@ class MainActivity : AppCompatActivity() {
                 }
                 handler.post {
                     if (compareVersions(tag, current) > 0) {
-                        updateText.text = "⬇️ v$tag dispo — télécharger"
+                        updateText.text = "⬇️ Installer v$tag"
                         updateText.setTextColor(Color.parseColor("#F1C40F"))
-                        updateText.setOnClickListener { openUrl(apkUrl) }
-                        Toast.makeText(this, "Nouvelle version v$tag disponible !", Toast.LENGTH_LONG).show()
+                        updateText.setOnClickListener { downloadAndInstall(apkUrl, tag) }
+                        Toast.makeText(this, "Nouvelle version v$tag disponible — appuie sur ⬇️ Installer pour la télécharger et l'installer automatiquement", Toast.LENGTH_LONG).show()
                     } else {
                         updateText.text = "✅ à jour (v$current)"
                         updateText.setTextColor(Color.parseColor("#2ECC71"))
@@ -388,6 +401,68 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }.start()
+    }
+
+    // ---------------- mise à jour in-app : télécharge l'APK et lance l'installeur ----------------
+    // Même signature (debug.keystore commité) → Android remplace l'ancienne version à l'installation.
+
+    private fun downloadAndInstall(url: String, version: String) {
+        updateText.text = "⬇️ v$version : 0%"
+        updateText.setOnClickListener(null)
+        Thread {
+            try {
+                val dir = File(getExternalFilesDir(null), "updates")
+                dir.mkdirs()
+                val apk = File(dir, "MultiBot-v$version.apk")
+                val conn = URL(url).openConnection() as HttpURLConnection
+                conn.connectTimeout = 15000
+                conn.readTimeout = 30000
+                val total = conn.contentLengthLong
+                conn.inputStream.use { input ->
+                    apk.outputStream().use { output ->
+                        val buf = ByteArray(65536)
+                        var read = 0L
+                        var n: Int
+                        while (input.read(buf).also { n = it } != -1) {
+                            output.write(buf, 0, n)
+                            read += n
+                            if (total > 0) {
+                                val pct = (read * 100 / total).toInt()
+                                handler.post { updateText.text = "⬇️ v$version : $pct%" }
+                            }
+                        }
+                    }
+                }
+                // nettoie les anciens APK téléchargés
+                dir.listFiles()?.filter { it.name.endsWith(".apk") && it.name != apk.name }?.forEach { it.delete() }
+                handler.post {
+                    updateText.text = "📦 Installer v$version"
+                    updateText.setTextColor(Color.parseColor("#2ECC71"))
+                    updateText.setOnClickListener(null)
+                    installApk(apk, version)
+                }
+            } catch (e: Exception) {
+                handler.post {
+                    updateText.text = "🔄 MàJ"
+                    Toast.makeText(this, "Téléchargement échoué (${e.message}) — ouverture du lien dans le navigateur", Toast.LENGTH_LONG).show()
+                    openUrl(url)
+                }
+            }
+        }.start()
+    }
+
+    private fun installApk(apk: File, version: String) {
+        try {
+            val uri = FileProvider.getUriForFile(this, "com.vicmac.multibot.fileprovider", apk)
+            val i = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(i)
+            Toast.makeText(this, "Installation de v$version lancée — l'ancienne version sera remplacée automatiquement", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Impossible d'ouvrir l'installeur : ${e.message}", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun compareVersions(a: String, b: String): Int {

@@ -6,7 +6,6 @@ dist/
 *.apk
 android/build/
 android/.gradle/
-android/debug.keystore
 android/app/build/
 android/app/src/main/assets/bot/
 wa-ia-bot/

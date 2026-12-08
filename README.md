@@ -9,12 +9,12 @@
 
 ## 📥 Étapes rapides (Android)
 0. **Android 9 (API 28) minimum** requis — l'APK est compilé avec `minSdk 28` (vérifié dans le manifeste de l'APK : `sdkVersion:'28'`).
-1. Va sur la page des releases : https://github.com/happybug01/multi-bot/releases → release **v1.0.2**.
-2. **⬇️ Lien direct de l'APK** : https://github.com/happybug01/multi-bot/releases/download/v1.0.2/MultiBot-v1.0.2.apk → télécharge `MultiBot-v1.0.2.apk` sur ton téléphone et installe-le (autorise « installer des applis inconnues » une fois).
+1. Va sur la page des releases : https://github.com/happybug01/multi-bot/releases → release **v1.0.3**.
+2. **⬇️ Lien direct de l'APK** : https://github.com/happybug01/multi-bot/releases/download/v1.0.3/MultiBot-v1.0.3.apk → télécharge `MultiBot-v1.0.3.apk` sur ton téléphone et installe-le (autorise « installer des applis inconnues » une fois).
 3. Installe **Termux** (obligatoire, le bot a besoin de Node.js) : F-Droid → https://f-droid.org/packages/com.termux/ ou GitHub officiel → https://github.com/termux/termux-app/releases (la version Play Store est cassée).
 4. Ouvre **MultiBot** → étape ② « ⚙️ Installer & démarrer automatiquement » → étape ③ configure dans le tableau de bord (clé API IA gratuite Groq/Gemini, plateformes, QR WhatsApp, 💾 Enregistrer). Aucune ligne de commande à taper.
 
-**Installeurs desktop** (même release v1.0.2) : `MultiBot-1.0.2-arm64.dmg` (macOS), `MultiBot-Setup-1.0.1.exe` (Windows), `MultiBot-1.0.2.AppImage` / `.deb` (Linux) — même page Releases.
+**Installeurs desktop** (même release v1.0.3) : `MultiBot-1.0.3-arm64.dmg` (macOS), `MultiBot-Setup-1.0.1.exe` (Windows), `MultiBot-1.0.3.AppImage` / `.deb` (Linux) — même page Releases.
 
 Une petite appli Node.js sur un vieil appareil branché 24/7, qui relie **6 plateformes** à un LLM gratuit :
 WhatsApp, Discord, Telegram, Matrix (Element), IRC, Slack. Chacune s'active indépendamment.
@@ -108,7 +108,7 @@ Deux façons, du plus léger au plus « appli » :
 5. Le bot ouvre un **dashboard web local** : `http://127.0.0.1:8787` (ouvre-le dans Chrome Android) — toggles, tokens, logs, QR WhatsApp, bouton Doctor.
 
 **B) Vraie appli APK** (projet complet dans `android/`) :
-- Ouvre `android/` dans **Android Studio** (ou `./gradlew assembleRelease` avec le SDK installé) → génère `MultiBot-v1.0.2.apk`.
+- Ouvre `android/` dans **Android Studio** (ou `./gradlew assembleRelease` avec le SDK installé) → génère `MultiBot-v1.0.3.apk`.
 - L'appli fait 3 choses : **WebView sur le dashboard** `127.0.0.1:8787`, **service de premier plan** qui garde le CPU et le WiFi allumés 24/7 (wakelock + WiFi lock, relancé au boot), et un bouton **"▶ Démarrer le bot dans Termux"** (intent `RUN_COMMAND`).
 - Le bot Node tourne dans Termux (option A), l'APK sert de panneau de contrôle + maintien éveillé.
 

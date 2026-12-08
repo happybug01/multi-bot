@@ -59,11 +59,8 @@ jobs:
         run: |
           curl -sL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.14.2-bin.zip
           unzip -q /tmp/gradle.zip -d /tmp
-      - name: Generate debug keystore
-        run: |
-          keytool -genkeypair -keystore android/debug.keystore -alias androiddebugkey \
-            -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
+      - name: Decode debug keystore (signature stable pour les mises à jour in-app)
+        run: base64 -d android/debug.keystore.b64 > android/debug.keystore
       - name: Build APK
         run: |
           cd android
