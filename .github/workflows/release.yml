@@ -85,19 +85,30 @@ jobs:
         with: { name: desktop-ubuntu-latest, path: /tmp/dl/linux }
       - uses: actions/download-artifact@v4
         with: { name: MultiBot-apk, path: /tmp/dl/apk }
-      - name: Publish release v1.0.0 (writer unique, avec retries)
+      - name: Publish release v1.0.0 (writer unique, retries, diagnostic via commit status)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release view v1.0.0 >/dev/null 2>&1 || gh release create v1.0.0 --title "v1.0.0" --notes "MultiBot v1.0.0 — toutes les plateformes"
-          mv /tmp/dl/apk/app-release.apk /tmp/dl/MultiBot-v1.0.0.apk
-          for f in $(find /tmp/dl -type f); do
-            echo "upload: $f"
-            ok=0
-            for i in 1 2 3 4 5; do
-              if gh release upload v1.0.0 "$f" --clobber; then ok=1; break; fi
-              echo "  retry $i/5 dans 15 s..."; sleep 15
+          set +e
+          {
+            gh release view v1.0.0 || gh release create v1.0.0 --title "v1.0.0" --notes "MultiBot v1.0.0 — toutes plateformes"
+            mv /tmp/dl/apk/app-release.apk /tmp/dl/MultiBot-v1.0.0.apk
+            for f in $(find /tmp/dl -type f); do
+              echo "upload: $f"
+              ok=0
+              for i in 1 2 3 4 5; do
+                if gh release upload v1.0.0 "$f" --clobber; then ok=1; break; fi
+                echo "  retry $i/5 dans 15 s..."; sleep 15
+              done
+              [ "$ok" = "1" ] || { echo "ECHEC upload de $f"; exit 1; }
             done
-            [ "$ok" = "1" ] || { echo "::error::échec upload de $f"; exit 1; }
-          done
-          echo "Release v1.0.0 publiée ✅"
+            echo "Release v1.0.0 publiee OK"
+          } 2>&1 | tee /tmp/publish.log
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            MSG=$(grep -iE "error|failed|denied|forbidden|422|409|403|not found|ECHEC" /tmp/publish.log | tail -5 | tr '\n' ' ' | head -c 230)
+            curl -s -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/happybug01/multi-bot/commits/$GITHUB_SHA/statuses" \
+              -d "{\"state\":\"failure\",\"context\":\"publish-release\",\"description\":\"${MSG:-echec, voir logs Actions}\"}" >/dev/null
+          fi
+          exit $code
