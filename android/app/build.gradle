@@ -1,0 +1,58 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'com.vicmac.multibot'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.vicmac.multibot'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    signingConfigs {
+        debug {
+            storeFile file('../debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+kotlin {
+    jvmToolchain(17)
+}
+
+// Embarque le bot Node (depuis la racine du projet) dans les assets de l'APK,
+// pour que l'appli l'installe toute seule dans Termux — zéro terminal.
+task copyBotAssets(type: Copy) {
+    from "${rootDir}/.."
+    include 'index.js', 'setup.js', 'doctor.js', 'config.example.json', 'package.json', 'start.sh', 'src/**/*'
+    exclude 'android', 'electron', 'node_modules', 'data', 'dist', '.git', '*.log'
+    into 'src/main/assets/bot'
+}
+preBuild.dependsOn copyBotAssets
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.core:core-ktx:1.13.1'
+    implementation 'androidx.webkit:webkit:1.11.0'
+}

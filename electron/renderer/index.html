@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:" />
+  <title>MultiBot</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>🤖 MultiBot</h1>
+    <span id="botStatus" class="badge badge-off">Bot arrêté</span>
+    <div class="spacer"></div>
+    <button id="btnSave" class="primary">💾 Enregistrer</button>
+    <button id="btnToggleBot">▶ Démarrer</button>
+    <button id="btnDoctor">🩺 Doctor</button>
+    <button id="btnUpdate">⬇️ MàJ</button>
+  </header>
+
+  <div id="updateBanner" class="update-banner hidden">
+    <span id="updateText">Mise à jour disponible</span>
+    <button id="btnInstallUpdate" class="hidden">Redémarrer & installer (l'ancienne version sera supprimée)</button>
+  </div>
+
+  <main>
+    <section class="card">
+      <h2>🧠 Intelligence (LLM)</h2>
+      <div class="row">
+        <label>Préfixe des commandes <input id="prefix" type="text" size="4" /></label>
+      </div>
+      <label class="block">Personnalité de l'IA (system prompt)
+        <textarea id="systemPrompt" rows="2"></textarea>
+      </label>
+      <div id="providers"></div>
+      <button id="btnAddProvider">+ Ajouter un provider (fallback)</button>
+    </section>
+
+    <section class="card">
+      <h2>📱 Plateformes</h2>
+      <div id="platforms"></div>
+    </section>
+
+    <section class="card">
+      <h2>📜 Logs en direct <button id="btnClearLogs" class="small">Effacer</button></h2>
+      <pre id="logs"></pre>
+    </section>
+  </main>
+
+  <div id="qrModal" class="modal hidden">
+    <div class="modal-box">
+      <h3>Scanne ce QR dans WhatsApp → ⋮ → Appareils liés</h3>
+      <img id="qrImg" alt="QR WhatsApp" />
+      <p class="hint">Une seule fois : ensuite la session est enregistrée, fermer/rouvrir l'appli ne demandera plus rien.</p>
+      <button id="btnCloseQr">Fermer</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="app.js"></script>
+</body>
+</html>
