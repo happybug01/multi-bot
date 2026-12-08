@@ -1,0 +1,75 @@
+{
+  "name": "multi-bot",
+  "version": "1.0.0",
+  "description": "Bot multi-plateformes self-hosted (WhatsApp, Discord, Telegram, Matrix, IRC, Slack) avec LLM au choix — CLI + appli desktop",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "node index.js",
+    "setup": "node setup.js",
+    "doctor": "node doctor.js",
+    "daemon": "nohup ./start.sh > bot.log 2>&1 &",
+    "app": "electron .",
+    "dist": "electron-builder --publish never",
+    "publish": "electron-builder --publish always",
+    "apk": "cd android && ./gradlew assembleRelease"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@slack/bolt": "^3.22.0",
+    "@whiskeysockets/baileys": "^6.7.18",
+    "discord.js": "^14.16.3",
+    "electron-updater": "^6.3.9",
+    "pino": "^9.6.0",
+    "qrcode": "^1.5.4",
+    "qrcode-terminal": "^0.12.0"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.vicmac.multibot",
+    "productName": "MultiBot",
+    "files": [
+      "index.js",
+      "setup.js",
+      "doctor.js",
+      "config.example.json",
+      "src/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "happybug01",
+        "repo": "multi-bot",
+        "releaseType": "release"
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.utilities",
+      "target": ["dmg", "zip"]
+    },
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "publisherName": "Victor"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "deleteAppDataOnUninstall": false,
+      "shortcutName": "MultiBot"
+    },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "category": "Utility"
+    }
+  }
+}

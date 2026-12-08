@@ -1,0 +1,66 @@
+{
+  "prefix": "!",
+  "systemPrompt": "Tu es l'assistant personnel de Victor. Réponses courtes, utiles, en français.",
+  "llm": {
+    "active": "groq",
+    "providers": [
+      {
+        "name": "groq",
+        "type": "openai-compatible",
+        "apiKey": "gsk_...",
+        "baseUrl": "https://api.groq.com/openai/v1/chat/completions",
+        "model": "llama-3.3-70b-versatile"
+      },
+      {
+        "name": "gemini",
+        "type": "gemini",
+        "apiKey": "AIza...",
+        "model": "gemini-2.0-flash"
+      }
+    ]
+  },
+  "whatsapp": {
+    "enabled": true,
+    "allowedNumbers": ["33612345678"],
+    "respondToGroups": false,
+    "authDir": "data/wa-auth",
+    "replyDelayMs": [1200, 3700]
+  },
+  "discord": {
+    "enabled": false,
+    "token": "MT...",
+    "allowedChannelIds": [],
+    "allowedUserIds": []
+  },
+  "telegram": {
+    "enabled": false,
+    "token": "123456:ABC...",
+    "allowedChatIds": []
+  },
+  "matrix": {
+    "enabled": false,
+    "homeserverUrl": "https://matrix.org",
+    "accessToken": "syt_...",
+    "userId": ""
+  },
+  "irc": {
+    "enabled": false,
+    "server": "irc.libera.chat",
+    "port": 6697,
+    "tls": true,
+    "nick": "vicbot",
+    "channels": ["#test"],
+    "allowedNicks": []
+  },
+  "slack": {
+    "enabled": false,
+    "token": "xoxb-...",
+    "appToken": "xapp-...",
+    "allowedChannelIds": [],
+    "allowedUserIds": []
+  },
+  "memory": {
+    "file": "data/memory.json",
+    "maxHistory": 20
+  }
+}

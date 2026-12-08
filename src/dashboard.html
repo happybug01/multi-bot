@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MultiBot — Dashboard</title>
+<style>
+  :root { --bg:#0f1420; --card:#171e2e; --card2:#1d2638; --text:#e6ebf5; --muted:#8b96ad; --accent:#4f8cff; --ok:#2ecc71; --err:#e74c3c; --border:#2a3550; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); padding:12px; }
+  header { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+  h1 { font-size:18px; margin:0; }
+  h2 { font-size:14px; margin:0 0 8px; }
+  .badge { padding:4px 12px; border-radius:999px; font-size:12px; font-weight:600; background:rgba(46,204,113,.15); color:var(--ok); }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:12px; }
+  input,textarea,select { background:var(--card2); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:6px 9px; font-size:13px; width:100%; }
+  label { color:var(--muted); font-size:11px; display:block; margin-bottom:8px; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:8px 14px; font-size:13px; cursor:pointer; margin:4px 4px 4px 0; }
+  button.ghost { background:var(--card2); border:1px solid var(--border); }
+  .row { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:8px; }
+  .plat { display:flex; align-items:center; gap:8px; background:var(--card2); border:1px solid var(--border); border-radius:8px; padding:8px; margin-bottom:6px; flex-wrap:wrap; }
+  #logs { background:#0a0e17; border:1px solid var(--border); border-radius:8px; padding:8px; height:180px; overflow-y:auto; font-family:monospace; font-size:11px; white-space:pre-wrap; }
+  #qrBox { text-align:center; display:none; }
+  #qrBox img { width:220px; background:#fff; border-radius:8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🤖 MultiBot</h1>
+  <span id="status" class="badge">…</span>
+  <span style="flex:1"></span>
+  <button onclick="saveConfig()">💾 Enregistrer & redémarrer</button>
+  <button class="ghost" onclick="runDoctor()">🩺 Doctor</button>
+</header>
+
+<details class="card" open>
+  <summary style="cursor:pointer;font-weight:600">❓ Guide rapide — 3 étapes pour configurer</summary>
+  <ol style="font-size:13px;line-height:1.6;padding-left:20px">
+    <li><b>Clé API de l'IA (gratuite, sans carte)</b> : crée-en une sur
+      <a href="https://console.groq.com" target="_blank">console.groq.com</a> (Groq)
+      ou <a href="https://aistudio.google.com" target="_blank">aistudio.google.com</a> (Gemini),
+      colle-la dans la section 🧠 ci-dessous. Tu peux en mettre plusieurs : si la première est indisponible, la suivante prend le relais automatiquement.</li>
+    <li><b>Plateformes</b> : coche celles que tu veux activer dans 📱 et remplis leurs identifiants
+      (Discord : <a href="https://discord.com/developers/applications" target="_blank">discord.com/developers</a> ·
+      Telegram : @BotFather → /newbot · Matrix : Element → Paramètres → Aide &amp; à propos ·
+      Slack : <a href="https://api.slack.com/apps" target="_blank">api.slack.com</a> ·
+      IRC : juste un nick et des salons).
+      <b>WhatsApp</b> : aucun identifiant, un QR s'affichera automatiquement ici — scanne-le dans WhatsApp → ⋮ → Appareils liés (une seule fois).</li>
+    <li><b>Enregistrer</b> : clique sur 💾 en haut — le bot redémarre tout seul avec ta config.</li>
+  </ol>
+</details>
+
+<div class="card" id="qrBox"><h2>QR WhatsApp — scanne avec WhatsApp → Appareils liés</h2><img id="qr" alt="QR"/></div>
+
+<div class="card"><h2>🧠 LLM</h2>
+  <label>Préfixe <input id="prefix" style="width:60px"/></label>
+  <label>System prompt <textarea id="systemPrompt" rows="2"></textarea></label>
+  <div id="providers"></div>
+  <button class="ghost" onclick="addProvider()">+ provider (fallback)</button>
+</div>
+
+<div class="card"><h2>📱 Plateformes</h2><div id="platforms"></div></div>
+
+<div class="card"><h2>📜 Logs</h2><div id="logs"></div></div>
+
+<script>
+let config = null;
+const PLATFORMS = [
+  { key:'whatsapp', label:'WhatsApp', fields:[['allowedNumbers','Numéros (33…)',1],['respondToGroups','Groupes',0]] },
+  { key:'discord', label:'Discord', fields:[['token','Token',0]] },
+  { key:'telegram', label:'Telegram', fields:[['token','Token',0]] },
+  { key:'matrix', label:'Matrix', fields:[['homeserverUrl','Homeserver',0],['accessToken','Access token',0]] },
+  { key:'irc', label:'IRC', fields:[['server','Serveur',0],['port','Port',0],['nick','Nick',0],['channels','Salons',1]] },
+  { key:'slack', label:'Slack', fields:[['token','xoxb',0],['appToken','xapp',0]] }
+];
+const esc = s => String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+
+async function load() {
+  config = await (await fetch('/api/config')).json();
+  document.getElementById('prefix').value = config.prefix || '!';
+  document.getElementById('systemPrompt').value = config.systemPrompt || '';
+  renderProviders(); renderPlatforms();
+  const st = await (await fetch('/api/status')).json();
+  document.getElementById('status').textContent = '▶ ' + st.platforms.join(', ') + ' | LLM: ' + st.llm.find(l=>l.active)?.name;
+}
+function renderProviders() {
+  const box = document.getElementById('providers'); box.innerHTML = '';
+  (config.llm.providers||[]).forEach((p,i) => {
+    box.insertAdjacentHTML('beforeend',
+      `<div class="plat"><label style="margin:0"><input type="radio" name="act" ${config.llm.active===p.name?'checked':''} onchange="config.llm.active=config.llm.providers[${i}].name"> actif</label>
+       <label>Nom<input value="${esc(p.name)}" onchange="config.llm.providers[${i}].name=this.value"></label>
+       <label>Type<select onchange="config.llm.providers[${i}].type=this.value"><option ${p.type==='openai-compatible'?'selected':''}>openai-compatible</option><option ${p.type==='gemini'?'selected':''}>gemini</option></select></label>
+       <label>Clé<input value="${esc(p.apiKey)}" onchange="config.llm.providers[${i}].apiKey=this.value"></label>
+       <label>Modèle<input value="${esc(p.model)}" onchange="config.llm.providers[${i}].model=this.value"></label>
+       ${p.type!=='gemini'?`<label>baseUrl<input value="${esc(p.baseUrl||'')}" onchange="config.llm.providers[${i}].baseUrl=this.value"></label>`:''}
+       <button class="ghost" onclick="config.llm.providers.splice(${i},1);renderProviders()">✕</button></div>`);
+  });
+}
+function addProvider(){ config.llm.providers.push({name:'p'+(config.llm.providers.length+1),type:'openai-compatible',apiKey:'',baseUrl:'https://api.groq.com/openai/v1/chat/completions',model:'llama-3.3-70b-versatile'}); renderProviders(); }
+function renderPlatforms() {
+  const box = document.getElementById('platforms'); box.innerHTML = '';
+  for (const p of PLATFORMS) {
+    const c = config[p.key] = config[p.key] || {};
+    const fields = p.fields.map(([k,label,join]) => {
+      const v = Array.isArray(c[k]) ? c[k].join(',') : (c[k]??'');
+      return `<label>${label}<input value="${esc(String(v))}" onchange="setCfg('${p.key}','${k}',this.value,${join})"></label>`;
+    }).join('');
+    box.insertAdjacentHTML('beforeend',
+      `<div class="plat"><b>${p.label}</b><label style="margin:0;display:flex;gap:4px;align-items:center"><input type="checkbox" ${c.enabled?'checked':''} onchange="config['${p.key}'].enabled=this.checked" style="width:auto"> activé</label>${fields}</div>`);
+  }
+}
+function setCfg(p,k,v,join){ const c=config[p]; c[k] = join ? v.split(',').map(s=>s.trim()).filter(Boolean) : (k==='port'?Number(v):v); }
+async function saveConfig() {
+  config.prefix = document.getElementById('prefix').value;
+  config.systemPrompt = document.getElementById('systemPrompt').value;
+  const r = await (await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(config)})).json();
+  alert(r.message || JSON.stringify(r));
+}
+async function runDoctor(){ const r = await (await fetch('/api/doctor',{method:'POST'})).json(); document.getElementById('logs').textContent += '\n--- doctor ---\n' + r.output; }
+async function poll() {
+  try {
+    const l = await (await fetch('/api/logs')).json();
+    document.getElementById('logs').textContent = l.lines.join('\n');
+    const q = await (await fetch('/api/qr')).json();
+    if (q.qr) { document.getElementById('qr').src = q.qr; document.getElementById('qrBox').style.display='block'; }
+  } catch(e) {}
+  setTimeout(poll, 2000);
+}
+load(); poll();
+</script>
+</body>
+</html>

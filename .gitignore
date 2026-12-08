@@ -1,0 +1,11 @@
+config.json
+data/
+node_modules/
+dist/
+*.log
+*.apk
+android/build/
+android/.gradle/
+android/debug.keystore
+android/app/build/
+wa-ia-bot/
