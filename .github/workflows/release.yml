@@ -18,6 +18,11 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-latest, windows-latest, ubuntu-latest]
+    # sérialise les 3 builds desktop : electron-builder --publish écrit tous dans la
+    # même release GitHub, les écritures concurrentes provoquent des 409/échecs flaky
+    concurrency:
+      group: desktop-publish
+      cancel-in-progress: false
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -85,9 +90,15 @@ jobs:
         with:
           name: MultiBot-apk
           path: /tmp/apk
-      - name: Upload APK to the release (crée la release si besoin)
+      - name: Upload APK to the release (crée la release si besoin, avec retry anti-conflit)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release view v1.0.0 >/dev/null 2>&1 || gh release create v1.0.0 --title "v1.0.0" --notes "MultiBot v1.0.0 — toutes plateformes"
-          gh release upload v1.0.0 /tmp/apk/app-release.apk --clobber --name MultiBot-v1.0.0.apk
+          for i in 1 2 3 4 5 6; do
+            if gh release upload v1.0.0 /tmp/apk/app-release.apk --clobber --name MultiBot-v1.0.0.apk; then
+              echo "APK uploadé ✅"; exit 0
+            fi
+            echo "tentative $i/6 échouée (conflit release ?), retry dans 20 s..."; sleep 20
+          done
+          exit 1
