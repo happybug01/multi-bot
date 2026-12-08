@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -15,6 +16,8 @@ import android.view.ViewGroup.LayoutParams
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
@@ -23,43 +26,34 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Appli MultiBot — AUCUNE ligne de commande requise.
- *
- * Écran d'accueil = guide en 3 étapes clairement expliquées :
- *   ① Installe Termux (obligatoire) — liens F-Droid ET GitHub officiels,
- *      avec explication de pourquoi le Play Store ne convient pas.
- *   ② Un appui sur « Installer & démarrer » : l'appli pilote Termux en
- *      arrière-plan (RUN_COMMAND), copie le bot embarqué dans l'APK,
- *      installe Node + les dépendances et lance le bot.
- *   ③ Toute la configuration se fait ensuite dans le tableau de bord
- *      (dashboard local 127.0.0.1:8787) : clés API, plateformes, QR WhatsApp.
+ * MultiBot — écran unique, simple et lisible.
+ *  - Une seule vue plein écran à la fois (guide OU tableau de bord) : jamais d'écran partagé.
+ *  - 3 cartes : ① Termux (liens F-Droid + GitHub), ② Installer & démarrer, ③ Configurer (+ URL Internet).
+ *  - Détection Termux robuste (liste des packages installés), revérifiée à chaque onResume.
+ *  - Bouton 🔄 MàJ : compare la version installée avec la dernière release GitHub (API publique).
  */
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var web: WebView
     private lateinit var scroll: ScrollView
-    private lateinit var landing: LinearLayout
-    private lateinit var progress: ProgressBar
+    private lateinit var web: WebView
+    private lateinit var statusChip: TextView
     private lateinit var step1Status: TextView
     private lateinit var step2Status: TextView
+    private lateinit var updateText: TextView
     private lateinit var btnInstall: Button
     private lateinit var btnOpenDash: Button
+    private lateinit var urlInput: EditText
+    private lateinit var progress: ProgressBar
     private val handler = Handler(Looper.getMainLooper())
     private val prefs by lazy { getSharedPreferences("multibot", Context.MODE_PRIVATE) }
-    private lateinit var urlInput: android.widget.EditText
 
     private val dashboardLocal = "http://127.0.0.1:8787"
-
-    /** URL du dashboard : URL publique (tunnel Internet) si renseignée, sinon local. */
-    private fun dashboardBase(): String {
-        val u = prefs.getString("dash_url", "")?.trim().orEmpty()
-        return if (u.isNotEmpty()) u.removeSuffix("/") else dashboardLocal
-    }
     private val urlFdroid = "https://f-droid.org/packages/com.termux/"
     private val urlGithub = "https://github.com/termux/termux-app/releases"
 
@@ -72,166 +66,237 @@ class MainActivity : AppCompatActivity() {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
 
-        // Service de maintien éveillé (CPU + WiFi) 24/7, relancé au boot
+        // Service de maintien éveillé (CPU + WiFi) 24/7
         ContextCompat.startForegroundService(this, Intent(this, BotService::class.java))
 
-        buildUi()
-        refreshSteps()
-        checkDashboard()
+        setContentView(buildUi())
+        refreshAll()
     }
 
-    // ---------- UI ----------
+    // ---------------- UI ----------------
 
-    private fun buildUi() {
-        web = WebView(this).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            webViewClient = object : WebViewClient() {
-                @Suppress("DEPRECATION")
-                override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
-                    if (url.startsWith("http://127.0.0.1")) return false // le dashboard reste dans l'appli
-                    openUrl(url) // les liens d'aide externes s'ouvrent dans le navigateur
-                    return true
-                }
-            }
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun roundedBg(color: Int, radiusDp: Int = 12): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radiusDp).toFloat()
         }
 
-        landing = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        scroll = ScrollView(this).apply { addView(landing) }
-        val pad = (20 * resources.displayMetrics.density).toInt()
-        landing.setPadding(pad, pad, pad, pad)
-
-        landing.addView(TextView(this).apply {
-            text = "🤖 MultiBot"
-            textSize = 26f
-            setPadding(0, 0, 0, 8)
-        })
-        landing.addView(TextView(this).apply {
-            text = "Ton assistant IA sur WhatsApp, Discord, Telegram, Matrix, IRC et Slack.\nAucune ligne de commande à taper — 3 étapes :"
-            textSize = 14f
-            setPadding(0, 0, 0, 16)
-        })
-
-        // ---- Étape 1 : Termux ----
-        landing.addView(stepTitle("① Installe Termux (obligatoire)"))
-        landing.addView(TextView(this).apply {
-            text = "Le bot a besoin de Node.js : Termux est un petit environnement Linux pour Android (sans root) qui fournit Node.\n" +
-                "⚠️ La version du Play Store est obsolète et ne fonctionne plus sur les Android récents.\n" +
-                "Télécharge Termux ici (au choix) :"
-            textSize = 13f
-            setPadding(0, 4, 0, 8)
-        })
-        val linksRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        linksRow.addView(Button(this).apply {
-            text = "📥 F-Droid"
-            setOnClickListener { openUrl(urlFdroid) }
-        }, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        linksRow.addView(Button(this).apply {
-            text = "📥 GitHub (APK officiel)"
-            setOnClickListener { openUrl(urlGithub) }
-        }, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        landing.addView(linksRow)
-        step1Status = TextView(this).apply { textSize = 13f; setPadding(0, 8, 0, 0) }
-        landing.addView(step1Status)
-        landing.addView(divider())
-
-        // ---- Étape 2 : installer & démarrer ----
-        landing.addView(stepTitle("② Installe et démarre le bot"))
-        landing.addView(TextView(this).apply {
-            text = "Un seul appui : l'appli copie le bot dans Termux, installe Node et les dépendances, puis lance le bot en arrière-plan. Rien à taper."
-            textSize = 13f
-            setPadding(0, 4, 0, 8)
-        })
-        btnInstall = Button(this).apply {
-            text = "⚙️ Installer & démarrer automatiquement"
-            textSize = 15f
-            setOnClickListener { installAndStart() }
-        }
-        landing.addView(btnInstall)
-        progress = ProgressBar(this).apply { visibility = View.GONE; setPadding(0, 8, 0, 0) }
-        landing.addView(progress)
-        step2Status = TextView(this).apply { textSize = 13f; setPadding(0, 4, 0, 0) }
-        landing.addView(step2Status)
-        landing.addView(divider())
-
-        // ---- Étape 3 : configurer ----
-        landing.addView(stepTitle("③ Configure dans le tableau de bord"))
-        landing.addView(TextView(this).apply {
-            text = "Une fois le tableau de bord ouvert :\n" +
-                "• colle ta clé API de l'IA (gratuite, sans carte) dans la section 🧠 — Groq (console.groq.com) ou Gemini (aistudio.google.com), tu peux en mettre plusieurs ;\n" +
-                "• coche les plateformes à activer dans 📱 et remplis leurs identifiants ;\n" +
-                "• pour WhatsApp : aucun identifiant, scanne simplement le QR affiché (WhatsApp → ⋮ → Appareils liés), une seule fois ;\n" +
-                "• clique sur 💾 Enregistrer : le bot redémarre tout seul avec ta config."
-            textSize = 13f
-            setPadding(0, 4, 0, 8)
-        })
-        landing.addView(TextView(this).apply {
-            text = "🌐 Accès par Internet (optionnel) : si tu as lancé ./tunnel.sh sur l'appareil qui héberge le bot, colle ici l'URL publique du dashboard avec son token, ex. https://xxxx.trycloudflare.com/?token=yyyy"
-            textSize = 12f
-            setPadding(0, 12, 0, 4)
-        })
-        urlInput = android.widget.EditText(this).apply {
-            hint = "https://xxxx.trycloudflare.com/?token=…  (vide = local 127.0.0.1:8787)"
-            setText(prefs.getString("dash_url", ""))
-            addTextChangedListener(object : android.text.TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                    prefs.edit().putString("dash_url", s?.toString()?.trim() ?: "").apply()
-                }
-                override fun afterTextChanged(s: android.text.Editable?) {}
-            })
-        }
-        landing.addView(urlInput)
-        btnOpenDash = Button(this).apply {
-            text = "📊 Ouvrir le tableau de bord"
-            isEnabled = false
-            setOnClickListener {
-                scroll.visibility = View.GONE
-                web.loadUrl(dashboardBase())
-            }
-        }
-        landing.addView(btnOpenDash)
-
-        // barre du haut : rouvre le guide à tout moment
-        val topBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        topBar.addView(Button(this).apply {
-            text = "❓ Guide (3 étapes)"
-            setOnClickListener {
-                scroll.visibility = View.VISIBLE
-                refreshSteps()
-            }
-        })
+    private fun buildUi(): View {
+        val bg = Color.parseColor("#0F1420")
+        val card = Color.parseColor("#171E2E")
+        val accent = Color.parseColor("#4F8CFF")
+        val text = Color.parseColor("#E6EBF5")
+        val muted = Color.parseColor("#8B96AD")
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(topBar, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-            addView(scroll, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
-            addView(web, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+            setBackgroundColor(bg)
         }
-        setContentView(root)
+
+        // --- barre du haut ---
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(16), dp(14), dp(16), dp(10))
+        }
+        topBar.addView(TextView(this).apply {
+            this.text = "🤖 MultiBot"
+            textSize = 20f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(text)
+        })
+        statusChip = TextView(this).apply {
+            this.text = "…"
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            background = roundedBg(Color.parseColor("#2A3550"), 999)
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+        }
+        topBar.addView(statusChip, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+            leftMargin = dp(10)
+        })
+        topBar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        updateText = TextView(this).apply {
+            this.text = "🔄 MàJ"
+            textSize = 13f
+            setTextColor(accent)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            isClickable = true
+            setOnClickListener { checkForUpdates() }
+        }
+        topBar.addView(updateText)
+        root.addView(topBar)
+
+        // --- contenu plein écran : UNE SEULE vue visible à la fois ---
+        val content = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f)
+        }
+
+        // vue guide (landing)
+        scroll = ScrollView(this)
+        val landing = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(4), dp(16), dp(24))
+        }
+        scroll.addView(landing)
+
+        landing.addView(TextView(this).apply {
+            this.text = "Aucune ligne de commande à taper. 3 étapes :"
+            textSize = 14f
+            setTextColor(muted)
+            setPadding(0, 0, 0, dp(12))
+        })
+
+        // --- carte 1 : Termux ---
+        landing.addView(card(cardBg = card) { c ->
+            c.addView(title("① Installe Termux (obligatoire)", accent, text))
+            c.addView(body(
+                "Le bot a besoin de Node.js : Termux fournit cet environnement sur Android, sans root. " +
+                    "⚠️ La version Play Store est cassée : télécharge-la ici (au choix) :", muted, text
+            ))
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            row.addView(Button(this).apply {
+                this.text = "📥 F-Droid"
+                setOnClickListener { openUrl(urlFdroid) }
+            }, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(Button(this).apply {
+                this.text = "📥 GitHub (APK officiel)"
+                setOnClickListener { openUrl(urlGithub) }
+            }, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(8) })
+            c.addView(row)
+            step1Status = TextView(this).apply { textSize = 13f; setPadding(0, dp(8), 0, 0) }
+            c.addView(step1Status)
+        })
+
+        // --- carte 2 : installer & démarrer ---
+        landing.addView(card(cardBg = card) { c ->
+            c.addView(title("② Installe et démarre le bot", accent, text))
+            c.addView(body("Un appui : l'appli copie le bot dans Termux, installe Node et les dépendances, puis lance le bot en arrière-plan. Rien à taper.", muted, text))
+            btnInstall = Button(this).apply {
+                this.text = "⚙️ Installer & démarrer automatiquement"
+                textSize = 15f
+                setTextColor(Color.WHITE)
+                background = roundedBg(accent, 10)
+                setOnClickListener { installAndStart() }
+            }
+            c.addView(btnInstall, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+            progress = ProgressBar(this).apply { visibility = View.GONE; setPadding(0, dp(8), 0, 0) }
+            c.addView(progress)
+            step2Status = TextView(this).apply { textSize = 13f; setPadding(0, dp(6), 0, 0) }
+            c.addView(step2Status)
+        })
+
+        // --- carte 3 : configurer ---
+        landing.addView(card(cardBg = card) { c ->
+            c.addView(title("③ Configure dans le tableau de bord", accent, text))
+            c.addView(body(
+                "Clé API de l'IA (gratuite : Groq console.groq.com ou Gemini aistudio.google.com), " +
+                    "plateformes à cocher, QR WhatsApp à scanner une fois, puis Enregistrer.", muted, text
+            ))
+            c.addView(body("🌐 Accès par Internet (optionnel) : colle ici l'URL du tunnel ./tunnel.sh + ?token=… (vide = local)", muted, text))
+            urlInput = EditText(this).apply {
+                hint = "https://xxxx.trycloudflare.com/?token=…  (vide = 127.0.0.1:8787)"
+                setText(prefs.getString("dash_url", ""))
+                setTextColor(text)
+                setHintTextColor(muted)
+                background = roundedBg(Color.parseColor("#1D2638"), 8)
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+                addTextChangedListener(object : android.text.TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                        prefs.edit().putString("dash_url", s?.toString()?.trim() ?: "").apply()
+                    }
+                    override fun afterTextChanged(s: android.text.Editable?) {}
+                })
+            }
+            c.addView(urlInput, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
+            btnOpenDash = Button(this).apply {
+                this.text = "📊 Ouvrir le tableau de bord"
+                setTextColor(Color.WHITE)
+                background = roundedBg(accent, 10)
+                isEnabled = false
+                alpha = 0.4f
+                setOnClickListener {
+                    showDashboard()
+                }
+            }
+            c.addView(btnOpenDash, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
+        })
+
+        content.addView(scroll, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+
+        // vue tableau de bord (cachée tant que le guide est affiché)
+        web = WebView(this).apply {
+            visibility = View.GONE
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            setBackgroundColor(bg)
+            webViewClient = object : WebViewClient() {
+                @Suppress("DEPRECATION")
+                override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
+                    if (url.startsWith("http://127.0.0.1") || url.startsWith("https://")) {
+                        if (url.contains("trycloudflare") || url.contains("127.0.0.1")) return false
+                        openUrl(url)
+                        return true
+                    }
+                    return false
+                }
+            }
+        }
+        content.addView(web, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        root.addView(content)
+        return root
     }
 
-    private fun stepTitle(t: String) = TextView(this).apply {
-        text = t
+    private fun card(cardBg: Int, build: (LinearLayout) -> Unit): LinearLayout {
+        val c = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundedBg(cardBg, 14)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            layoutParams = LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(14)
+            }
+        }
+        build(c)
+        return c
+    }
+
+    private fun title(t: String, accent: Int, text: Int) = TextView(this).apply {
+        this.text = t
         textSize = 16f
-        setTextColor(Color.parseColor("#4f8cff"))
-        setPadding(0, 12, 0, 4)
+        setTypeface(null, android.graphics.Typeface.BOLD)
+        setTextColor(accent)
+        setPadding(0, 0, 0, dp(6))
     }
 
-    private fun divider() = View(this).apply {
-        setBackgroundColor(Color.parseColor("#2a3550"))
-        layoutParams = LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 2)
-        setPadding(0, 8, 0, 8)
+    private fun body(t: String, muted: Int, text: Int) = TextView(this).apply {
+        this.text = t
+        textSize = 13f
+        setTextColor(muted)
+        setPadding(0, 0, 0, dp(8))
     }
 
-    // ---------- états ----------
+    private fun showDashboard() {
+        scroll.visibility = View.GONE
+        web.visibility = View.VISIBLE
+        web.loadUrl(dashboardBase())
+    }
 
-    private fun refreshSteps() {
-        val termux = isTermuxInstalled()
-        step1Status.text = if (termux) "✅ Termux détecté" else "❌ Termux non détecté — installe-le à l'étape ① (F-Droid ou GitHub)"
-        step1Status.setTextColor(Color.parseColor(if (termux) "#2ecc71" else "#e74c3c"))
-        btnInstall.isEnabled = termux
-        btnInstall.alpha = if (termux) 1f else 0.4f
+    // ---------------- états ----------------
+
+    private fun dashboardBase(): String {
+        val u = prefs.getString("dash_url", "")?.trim().orEmpty()
+        return if (u.isNotEmpty()) u.removeSuffix("/") else dashboardLocal
+    }
+
+    private fun isTermuxInstalled(): Boolean {
+        return try {
+            packageManager.getInstalledPackages(0).any { it.packageName == "com.termux" }
+        } catch (e: Exception) {
+            false
+        }
     }
 
     private fun dashboardUp(): Boolean {
@@ -245,27 +310,83 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun checkDashboard() {
+    private fun refreshAll() {
+        val termux = isTermuxInstalled()
+        step1Status.text = if (termux) "✅ Termux détecté" else "❌ Termux non détecté — étape ① (F-Droid ou GitHub)"
+        step1Status.setTextColor(Color.parseColor(if (termux) "#2ECC71" else "#E74C3C"))
+        btnInstall.isEnabled = termux
+        btnInstall.alpha = if (termux) 1f else 0.4f
+
         Thread {
             val up = dashboardUp()
             handler.post {
-                step2Status.text = if (up) "✅ Bot en cours — tableau de bord disponible" else "⏳ Bot pas encore lancé — étape ②"
-                step2Status.setTextColor(Color.parseColor(if (up) "#2ecc71" else "#8b96ad"))
+                step2Status.text = if (up) "✅ Bot en cours — tableau de bord dispo" else "⏳ Bot pas encore lancé — étape ②"
+                step2Status.setTextColor(Color.parseColor(if (up) "#2ECC71" else "#8B96AD"))
                 btnOpenDash.isEnabled = up
                 btnOpenDash.alpha = if (up) 1f else 0.4f
-                if (up && web.url.isNullOrEmpty()) web.loadUrl(dashboardBase())
+                statusChip.text = if (up) "● bot en ligne" else "○ bot arrêté"
+                statusChip.background = roundedBg(Color.parseColor(if (up) "#1E5B3A" else "#2A3550"), 999)
+                if (up && web.visibility != View.VISIBLE && scroll.visibility == View.VISIBLE && !landingShownByUser) {
+                    // ne bascule pas automatiquement si l'utilisateur lit le guide
+                }
             }
         }.start()
     }
 
-    // ---------- installation automatique via Termux ----------
+    private var landingShownByUser = false
 
-    private fun isTermuxInstalled(): Boolean = try {
-        packageManager.getPackageInfo("com.termux", 0)
-        true
-    } catch (e: Exception) {
-        false
+    // ---------------- mises à jour (GitHub Releases, API publique) ----------------
+
+    private fun checkForUpdates() {
+        updateText.text = "🔄 …"
+        Thread {
+            try {
+                val conn = URL("https://api.github.com/repos/happybug01/multi-bot/releases/latest").openConnection() as HttpURLConnection
+                conn.setRequestProperty("Accept", "application/vnd.github+json")
+                conn.connectTimeout = 8000
+                conn.readTimeout = 8000
+                val json = JSONObject(conn.inputStream.readBytes().toString(Charsets.UTF_8))
+                val tag = json.getString("tag_name").removePrefix("v")
+                val current = packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
+                var apkUrl = "https://github.com/happybug01/multi-bot/releases/tag/v$tag"
+                val assets = json.getJSONArray("assets")
+                for (i in 0 until assets.length()) {
+                    val a = assets.getJSONObject(i)
+                    if (a.getString("name").endsWith(".apk")) apkUrl = a.getString("browser_download_url")
+                }
+                handler.post {
+                    if (compareVersions(tag, current) > 0) {
+                        updateText.text = "⬇️ v$tag dispo — télécharger"
+                        updateText.setTextColor(Color.parseColor("#F1C40F"))
+                        updateText.setOnClickListener { openUrl(apkUrl) }
+                        Toast.makeText(this, "Nouvelle version v$tag disponible !", Toast.LENGTH_LONG).show()
+                    } else {
+                        updateText.text = "✅ à jour (v$current)"
+                        updateText.setTextColor(Color.parseColor("#2ECC71"))
+                        Toast.makeText(this, "Déjà à jour (v$current)", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (e: Exception) {
+                handler.post {
+                    updateText.text = "🔄 MàJ"
+                    Toast.makeText(this, "Vérification MàJ impossible (hors ligne ?)", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }.start()
     }
+
+    private fun compareVersions(a: String, b: String): Int {
+        val pa = a.split(".").map { it.toIntOrNull() ?: 0 }
+        val pb = b.split(".").map { it.toIntOrNull() ?: 0 }
+        for (i in 0 until maxOf(pa.size, pb.size)) {
+            val x = pa.getOrElse(i) { 0 }
+            val y = pb.getOrElse(i) { 0 }
+            if (x != y) return x - y
+        }
+        return 0
+    }
+
+    // ---------------- installation automatique via Termux ----------------
 
     private fun openUrl(url: String) {
         try {
@@ -275,7 +396,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Exécute une commande bash dans Termux sans ouvrir de terminal. */
     private fun runTermuxCommand(cmd: String) {
         val i = Intent("com.termux.RUN_COMMAND").apply {
             setPackage("com.termux")
@@ -283,7 +403,13 @@ class MainActivity : AppCompatActivity() {
             putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf("-c", cmd))
             putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
         }
-        startService(i)
+        try {
+            startService(i)
+        } catch (e: Exception) {
+            handler.post {
+                Toast.makeText(this, "Termux détecté mais refuse les commandes externes : ouvre Termux → ⋮ → Settings → autorise 'Allow external apps'", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun copyAssetsToSharedStorage() {
@@ -318,20 +444,17 @@ class MainActivity : AppCompatActivity() {
                 if (!isTermuxInstalled()) {
                     handler.post {
                         progress.visibility = View.GONE
+                        btnInstall.isEnabled = true
                         openUrl(urlFdroid)
-                        Toast.makeText(this, "Installe Termux (F-Droid ou GitHub), reviens ici et réappuie sur le bouton", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, "Installe Termux (F-Droid ou GitHub), reviens ici", Toast.LENGTH_LONG).show()
                     }
                     return@Thread
                 }
-                // 1. accès au stockage partagé (une seule boîte de dialogue Android à valider)
                 runTermuxCommand("termux-setup-storage")
                 Thread.sleep(2000)
-                // 2. copie du bot embarqué dans l'APK + script d'amorçage
                 copyAssetsToSharedStorage()
-                // 3. bootstrap : installe Node, npm install, démarre le bot en arrière-plan
                 val shared = "/sdcard/Android/data/com.vicmac.multibot/files"
                 runTermuxCommand("BOT_ASSETS=$shared/bot bash $shared/bootstrap.sh")
-                // 4. attend que le dashboard réponde (max ~90 s)
                 var up = false
                 for (i in 0..45) {
                     Thread.sleep(2000)
@@ -339,15 +462,13 @@ class MainActivity : AppCompatActivity() {
                 }
                 handler.post {
                     progress.visibility = View.GONE
-                    refreshSteps()
+                    refreshAll()
                     if (up) {
-                        scroll.visibility = View.GONE
-                        web.loadUrl(dashboardBase())
-                        Toast.makeText(this, "✅ Bot démarré — configure tout dans le tableau de bord (étape ③)", Toast.LENGTH_LONG).show()
+                        showDashboard()
+                        Toast.makeText(this, "✅ Bot démarré — configure dans le tableau de bord (étape ③)", Toast.LENGTH_LONG).show()
                     } else {
-                        Toast.makeText(this, "Installation lancée… patiente quelques secondes puis réappuie sur « Ouvrir le tableau de bord »", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, "Installation lancée… patiente, puis appuie sur « Ouvrir le tableau de bord »", Toast.LENGTH_LONG).show()
                     }
-                    checkDashboard()
                 }
             } catch (e: Exception) {
                 handler.post {
@@ -361,7 +482,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        refreshSteps() // détecte Termux si l'utilisateur vient de l'installer
-        checkDashboard()
+        refreshAll() // re-détecte Termux si l'utilisateur vient de l'installer
+        if (web.visibility == View.VISIBLE) web.reload()
     }
 }
