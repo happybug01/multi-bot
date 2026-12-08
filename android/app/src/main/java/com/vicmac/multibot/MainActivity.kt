@@ -173,8 +173,12 @@ class MainActivity : AppCompatActivity() {
         urlInput = android.widget.EditText(this).apply {
             hint = "https://xxxx.trycloudflare.com/?token=…  (vide = local 127.0.0.1:8787)"
             setText(prefs.getString("dash_url", ""))
-            addTextChangedListener(androidx.core.widget.doOnTextChanged { t, _, _, _ ->
-                prefs.edit().putString("dash_url", t?.toString()?.trim() ?: "").apply()
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    prefs.edit().putString("dash_url", s?.toString()?.trim() ?: "").apply()
+                }
+                override fun afterTextChanged(s: android.text.Editable?) {}
             })
         }
         landing.addView(urlInput)
