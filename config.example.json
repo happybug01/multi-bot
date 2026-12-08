@@ -59,6 +59,11 @@
     "allowedChannelIds": [],
     "allowedUserIds": []
   },
+  "dashboard": {
+    "port": 8787,
+    "expose": false,
+    "token": ""
+  },
   "memory": {
     "file": "data/memory.json",
     "maxHistory": 20

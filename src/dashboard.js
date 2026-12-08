@@ -1,5 +1,7 @@
-// Dashboard web local (zéro dépendance) : sert une UI sur 127.0.0.1:8787
-// et une petite API JSON utilisée par l'appli Android / le navigateur.
+// Dashboard web (zéro dépendance) + API JSON.
+// - Local par défaut : http://127.0.0.1:8787 (aucun token requis en local).
+// - Internet : config "dashboard": { "expose": true, "token": "..." } + ./tunnel.sh
+//   → écoute 0.0.0.0 et EXIGE le token (header Authorization: Bearer OU ?token=...).
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -31,18 +33,31 @@ function readBody(req) {
 }
 
 function startDashboard({ config, platforms, llm, saveConfig }) {
-  const port = Number(config.dashboard?.port || 8787);
-  const host = config.dashboard?.host || '127.0.0.1';
+  const dcfg = config.dashboard || {};
+  const port = Number(dcfg.port || 8787);
+  const token = dcfg.token || '';
+  let host = dcfg.host || '127.0.0.1';
+  if (dcfg.expose) {
+    if (token) host = '0.0.0.0';
+    else logger.warn('dashboard.expose=true sans token : écoute maintenue sur 127.0.0.1 (sécurité). Mets un token dans la config.');
+  }
   const uiPath = path.join(__dirname, 'dashboard.html');
 
   const server = http.createServer(async (req, res) => {
-    const url = new URL(req.url, `http://${host}:${port}`);
+    const url = new URL(req.url, 'http://localhost');
     const send = (code, obj, type = 'application/json') => {
       const body = type === 'text/html' ? obj : JSON.stringify(obj);
       res.writeHead(code, { 'Content-Type': type + '; charset=utf-8' });
       res.end(body);
     };
     try {
+      // --- auth : token requis si configuré (obligatoire si exposé sur Internet) ---
+      if (token) {
+        const h = req.headers.authorization || '';
+        const q = url.searchParams.get('token') || '';
+        if (h !== 'Bearer ' + token && q !== token) return send(401, { error: 'unauthorized — token requis' });
+      }
+
       if (req.method === 'GET' && url.pathname === '/') {
         return send(200, fs.readFileSync(uiPath, 'utf8'), 'text/html');
       }
@@ -94,7 +109,10 @@ function startDashboard({ config, platforms, llm, saveConfig }) {
     }
   });
 
-  server.listen(port, host, () => logger.info(`Dashboard local ouvert sur http://${host}:${port}`));
+  server.listen(port, host, () => {
+    logger.info(`Dashboard ouvert sur http://${host}:${port}${token ? ' (token requis : ?token=… ou Authorization: Bearer …)' : ' (local, sans token)'}`);
+    if (dcfg.expose && token) logger.info('Exposé sur Internet : utilise ./tunnel.sh puis ouvre https://<url-tunnel>/?token=' + token + ' depuis n'importe où.');
+  });
   return server;
 }
 

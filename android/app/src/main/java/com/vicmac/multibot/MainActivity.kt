@@ -1,6 +1,7 @@
 package com.vicmac.multibot
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -49,8 +50,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnInstall: Button
     private lateinit var btnOpenDash: Button
     private val handler = Handler(Looper.getMainLooper())
+    private val prefs by lazy { getSharedPreferences("multibot", Context.MODE_PRIVATE) }
+    private lateinit var urlInput: android.widget.EditText
 
-    private val dashboardUrl = "http://127.0.0.1:8787/"
+    private val dashboardLocal = "http://127.0.0.1:8787"
+
+    /** URL du dashboard : URL publique (tunnel Internet) si renseignée, sinon local. */
+    private fun dashboardBase(): String {
+        val u = prefs.getString("dash_url", "")?.trim().orEmpty()
+        return if (u.isNotEmpty()) u.removeSuffix("/") else dashboardLocal
+    }
     private val urlFdroid = "https://f-droid.org/packages/com.termux/"
     private val urlGithub = "https://github.com/termux/termux-app/releases"
 
@@ -156,12 +165,25 @@ class MainActivity : AppCompatActivity() {
             textSize = 13f
             setPadding(0, 4, 0, 8)
         })
+        landing.addView(TextView(this).apply {
+            text = "🌐 Accès par Internet (optionnel) : si tu as lancé ./tunnel.sh sur l'appareil qui héberge le bot, colle ici l'URL publique du dashboard avec son token, ex. https://xxxx.trycloudflare.com/?token=yyyy"
+            textSize = 12f
+            setPadding(0, 12, 0, 4)
+        })
+        urlInput = android.widget.EditText(this).apply {
+            hint = "https://xxxx.trycloudflare.com/?token=…  (vide = local 127.0.0.1:8787)"
+            setText(prefs.getString("dash_url", ""))
+            addTextChangedListener(androidx.core.widget.doOnTextChanged { t, _, _, _ ->
+                prefs.edit().putString("dash_url", t?.toString()?.trim() ?: "").apply()
+            })
+        }
+        landing.addView(urlInput)
         btnOpenDash = Button(this).apply {
             text = "📊 Ouvrir le tableau de bord"
             isEnabled = false
             setOnClickListener {
                 scroll.visibility = View.GONE
-                web.loadUrl(dashboardUrl)
+                web.loadUrl(dashboardBase())
             }
         }
         landing.addView(btnOpenDash)
@@ -210,7 +232,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun dashboardUp(): Boolean {
         return try {
-            val c = URL("http://127.0.0.1:8787/api/status").openConnection() as HttpURLConnection
+            val c = URL(dashboardBase() + "/api/status").openConnection() as HttpURLConnection
             c.connectTimeout = 1500
             c.readTimeout = 1500
             c.responseCode == 200
@@ -227,7 +249,7 @@ class MainActivity : AppCompatActivity() {
                 step2Status.setTextColor(Color.parseColor(if (up) "#2ecc71" else "#8b96ad"))
                 btnOpenDash.isEnabled = up
                 btnOpenDash.alpha = if (up) 1f else 0.4f
-                if (up && web.url.isNullOrEmpty()) web.loadUrl(dashboardUrl)
+                if (up && web.url.isNullOrEmpty()) web.loadUrl(dashboardBase())
             }
         }.start()
     }
@@ -316,7 +338,7 @@ class MainActivity : AppCompatActivity() {
                     refreshSteps()
                     if (up) {
                         scroll.visibility = View.GONE
-                        web.loadUrl(dashboardUrl)
+                        web.loadUrl(dashboardBase())
                         Toast.makeText(this, "✅ Bot démarré — configure tout dans le tableau de bord (étape ③)", Toast.LENGTH_LONG).show()
                     } else {
                         Toast.makeText(this, "Installation lancée… patiente quelques secondes puis réappuie sur « Ouvrir le tableau de bord »", Toast.LENGTH_LONG).show()

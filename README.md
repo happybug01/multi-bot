@@ -64,6 +64,16 @@ multi-bot/
 
 Aucun édition de JSON à la main n'est nécessaire. `config.example.json` reste là comme référence si tu préfères éditer à la main.
 
+## 🌐 Accès par Internet (sans ouvrir de port sur ta box)
+Le tableau de bord tourne en local (`127.0.0.1:8787`), mais tu peux le rendre accessible de n'importe où grâce à un **tunnel gratuit Cloudflare** (aucun besoin de toucher à ta box / pas de redémarrage de routeur) :
+
+1. `node setup.js` → réponds **oui** à « Exposer le tableau de bord sur Internet » → un **token** est généré automatiquement (`config.json > dashboard.token`).
+2. Lance le bot (`node index.js` ou `./start.sh`), puis dans un autre terminal : **`./tunnel.sh`** → il affiche une URL publique du type `https://xxxx.trycloudflare.com`.
+3. Depuis n'importe quel appareil (téléphone, PC...), ouvre : **`https://xxxx.trycloudflare.com/?token=TON_TOKEN`** — c'est le tableau de bord complet (config, logs, QR WhatsApp, doctor).
+4. Dans l'**appli Android**, colle cette URL (avec `?token=…`) dans le champ « 🌐 Accès par Internet » de l'étape ③ → l'appli pilote le bot à distance.
+
+🔒 **Sécurité** : si `dashboard.expose` est activé, le bot **refuse** d'écouter sur autre chose que 127.0.0.1 sans token. Le token = accès total au bot : ne le partage pas, renouvelle-le en le changeant dans `config.json`. Le tunnel Cloudflare chiffre tout en HTTPS. Pour une URL fixe (au lieu du `trycloudflare.com` aléatoire), ajoute gratuitement ton propre domaine sur Cloudflare.
+
 ## Fermer / rouvrir
 La session WhatsApp est persistée dans `data/wa-auth` : **aucun QR après le 1er lancement**, fermer/rouvrir l'appli ou redémarrer l'appareil ne change rien (tant que `data/` est conservé). `start.sh` relance même le processus automatiquement en cas de crash.
 

@@ -64,6 +64,10 @@
 <div class="card"><h2>📜 Logs</h2><div id="logs"></div></div>
 
 <script>
+// Token d'accès (obligatoire si le dashboard est exposé sur Internet via tunnel) :
+// on le lit dans l'URL (?token=...) et on l'ajoute à chaque appel API.
+const TOKEN = new URLSearchParams(location.search).get('token') || '';
+const api = (p) => fetch(p + (p.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(TOKEN));
 let config = null;
 const PLATFORMS = [
   { key:'whatsapp', label:'WhatsApp', fields:[['allowedNumbers','Numéros (33…)',1],['respondToGroups','Groupes',0]] },
@@ -76,11 +80,11 @@ const PLATFORMS = [
 const esc = s => String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
 
 async function load() {
-  config = await (await fetch('/api/config')).json();
+  config = await (await api('/api/config')).json();
   document.getElementById('prefix').value = config.prefix || '!';
   document.getElementById('systemPrompt').value = config.systemPrompt || '';
   renderProviders(); renderPlatforms();
-  const st = await (await fetch('/api/status')).json();
+  const st = await (await api('/api/status')).json();
   document.getElementById('status').textContent = '▶ ' + st.platforms.join(', ') + ' | LLM: ' + st.llm.find(l=>l.active)?.name;
 }
 function renderProviders() {
@@ -113,15 +117,15 @@ function setCfg(p,k,v,join){ const c=config[p]; c[k] = join ? v.split(',').map(s
 async function saveConfig() {
   config.prefix = document.getElementById('prefix').value;
   config.systemPrompt = document.getElementById('systemPrompt').value;
-  const r = await (await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(config)})).json();
+  const r = await (await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(config)})).json();
   alert(r.message || JSON.stringify(r));
 }
-async function runDoctor(){ const r = await (await fetch('/api/doctor',{method:'POST'})).json(); document.getElementById('logs').textContent += '\n--- doctor ---\n' + r.output; }
+async function runDoctor(){ const r = await (await api('/api/doctor',{method:'POST'})).json(); document.getElementById('logs').textContent += '\n--- doctor ---\n' + r.output; }
 async function poll() {
   try {
-    const l = await (await fetch('/api/logs')).json();
+    const l = await (await api('/api/logs')).json();
     document.getElementById('logs').textContent = l.lines.join('\n');
-    const q = await (await fetch('/api/qr')).json();
+    const q = await (await api('/api/qr')).json();
     if (q.qr) { document.getElementById('qr').src = q.qr; document.getElementById('qrBox').style.display='block'; }
   } catch(e) {}
   setTimeout(poll, 2000);

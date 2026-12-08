@@ -3,6 +3,7 @@
 // il se déclenche tout seul. Il pose des questions et écrit config.json (chmod 600).
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const readline = require('readline');
 
 const CONFIG_PATH = path.join(process.cwd(), 'config.json');
@@ -135,6 +136,25 @@ async function runSetup() {
   if (cfg.slack.enabled) {
     cfg.slack.token = await ask(rl, 'Bot token (xoxb-...)', cfg.slack.token || '');
     cfg.slack.appToken = await ask(rl, 'App-level token (xapp-...)', cfg.slack.appToken || '');
+  }
+
+  // --- Dashboard : local par défaut, Internet en option via tunnel (cloudflared/ngrok) ---
+  cfg.dashboard = cfg.dashboard || {};
+  cfg.dashboard.expose = await askYesNo(
+    rl,
+    '\nExposer le tableau de bord sur INTERNET (via ./tunnel.sh, tunnel Cloudflare gratuit) ?',
+    cfg.dashboard.expose ?? false
+  );
+  if (!cfg.dashboard.token) cfg.dashboard.token = crypto.randomUUID();
+  cfg.dashboard.token = await ask(
+    rl,
+    "Token d'accès du dashboard (laisser vide = en générer un aléatoirement — requis si exposé sur Internet)",
+    cfg.dashboard.token
+  );
+  if (!cfg.dashboard.token) cfg.dashboard.token = crypto.randomUUID();
+  if (cfg.dashboard.expose) {
+    console.log('  → après le lancement du bot, exécute ./tunnel.sh, puis ouvre depuis n'importe où :');
+    console.log('    https://<url-tunnel>/?token=' + cfg.dashboard.token);
   }
 
   cfg.memory = cfg.memory || { file: 'data/memory.json', maxHistory: 20 };
