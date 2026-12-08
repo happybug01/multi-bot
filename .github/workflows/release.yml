@@ -73,15 +73,20 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release.apk
 
   publish-release:
-    needs: [desktop, android]
+    # ne dépend que du build Android (critique) : publie même si un leg desktop a été annulé
+    needs: [android]
+    if: always()
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with: { name: desktop-macos-latest, path: /tmp/dl/macos }
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with: { name: desktop-windows-latest, path: /tmp/dl/windows }
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with: { name: desktop-ubuntu-latest, path: /tmp/dl/linux }
       - uses: actions/download-artifact@v4
         with: { name: MultiBot-apk, path: /tmp/dl/apk }
@@ -94,8 +99,8 @@ jobs:
           set +e
           {
             gh release view "v$VERSION" || gh release create "v$VERSION" --title "v$VERSION" --notes "MultiBot v$VERSION — toutes plateformes"
-            mv /tmp/dl/apk/app-release.apk "/tmp/dl/MultiBot-v$VERSION.apk"
-            for f in $(find /tmp/dl -type f); do
+            [ -f /tmp/dl/apk/app-release.apk ] && mv /tmp/dl/apk/app-release.apk "/tmp/dl/MultiBot-v$VERSION.apk"
+            for f in $(find /tmp/dl -type f 2>/dev/null); do
               echo "upload: $f"
               ok=0
               for i in 1 2 3 4 5; do
