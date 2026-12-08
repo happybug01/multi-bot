@@ -94,9 +94,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VERSION=$(node -p "require('./package.json').version")
-          echo "Version: $VERSION"
           set +e
+          VERSION=$(grep -m1 '"version"' package.json | sed 's/.*: *"\([^"]*\)".*/\1/')
+          echo "Version: $VERSION"
           {
             gh release view "v$VERSION" || gh release create "v$VERSION" --title "v$VERSION" --notes "MultiBot v$VERSION — toutes plateformes"
             [ -f /tmp/dl/apk/app-release.apk ] && mv /tmp/dl/apk/app-release.apk "/tmp/dl/MultiBot-v$VERSION.apk"
