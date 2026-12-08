@@ -1,6 +1,8 @@
 # multi-bot — ton bot perso multi-plateformes, self-hosted et gratuit
 
 > Dépôt privé : **https://github.com/happybug01/multi-bot** — l'APK Android est dans les **Releases** (téléchargement direct). Mises à jour auto de l'appli desktop via ce dépôt (GitHub Releases).
+>
+> **CI/CD** : `.github/workflows/release.yml` construit automatiquement à chaque push sur `main` : macOS (dmg+zip), Windows (exe NSIS), Linux (AppImage+deb) via electron-builder, et l'APK Android via Gradle — le tout publié dans la **Release vX.Y.Z**. Suivi des builds : onglet **Actions** du dépôt.
 
 Une petite appli Node.js sur un vieil appareil branché 24/7, qui relie **6 plateformes** à un LLM gratuit :
 WhatsApp, Discord, Telegram, Matrix (Element), IRC, Slack. Chacune s'active indépendamment.
