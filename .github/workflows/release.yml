@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  statuses: write
 
 jobs:
   desktop:
@@ -90,32 +91,11 @@ jobs:
         with: { name: desktop-ubuntu-latest, path: /tmp/dl/linux }
       - uses: actions/download-artifact@v4
         with: { name: MultiBot-apk, path: /tmp/dl/apk }
-      - name: Publish release (version lue dans package.json, writer unique, retries)
+      - name: Publish release (script python, API directe)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set +e
-          VERSION=$(grep -m1 '"version"' package.json | sed 's/.*: *"\([^"]*\)".*/\1/')
-          echo "Version: $VERSION"
-          {
-            gh release view "v$VERSION" || gh release create "v$VERSION" --title "v$VERSION" --notes "MultiBot v$VERSION — toutes plateformes"
-            [ -f /tmp/dl/apk/app-release.apk ] && mv /tmp/dl/apk/app-release.apk "/tmp/dl/MultiBot-v$VERSION.apk"
-            for f in $(find /tmp/dl -type f 2>/dev/null); do
-              echo "upload: $f"
-              ok=0
-              for i in 1 2 3 4 5; do
-                if gh release upload "v$VERSION" "$f" --clobber; then ok=1; break; fi
-                echo "  retry $i/5 dans 15 s..."; sleep 15
-              done
-              [ "$ok" = "1" ] || { echo "ECHEC upload de $f"; exit 1; }
-            done
-            echo "Release v$VERSION publiee OK"
-          } 2>&1 | tee /tmp/publish.log
-          code=${PIPESTATUS[0]}
-          if [ "$code" -ne 0 ]; then
-            MSG=$(grep -iE "error|failed|denied|forbidden|422|409|403|not found|ECHEC" /tmp/publish.log | tail -5 | tr '\n' ' ' | head -c 230)
-            curl -s -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/happybug01/multi-bot/commits/$GITHUB_SHA/statuses" \
-              -d "{\"state\":\"failure\",\"context\":\"publish-release\",\"description\":\"${MSG:-echec, voir logs Actions}\"}" >/dev/null
-          fi
-          exit $code
+          V=$(grep -m1 '"version"' package.json | sed 's/.*: *"\([^"]*\)".*/\1/')
+          [ -f /tmp/dl/apk/app-release.apk ] && mv /tmp/dl/apk/app-release.apk "/tmp/dl/MultiBot-v$V.apk"
+          python3 scripts/publish_release.py /tmp/dl
